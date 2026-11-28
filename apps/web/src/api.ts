@@ -2,8 +2,17 @@ import {
   API_PREFIX,
   CSRF_HEADER,
   type ApiErrorBody,
+  type CollationInfo,
+  type ColumnDef,
   type ColumnInfo,
+  type ColumnPosition,
+  type CreateTableRequest,
   type DatabaseInfo,
+  type ForeignKeyInfo,
+  type IndexInfo,
+  type IndexKind,
+  type StructureResponse,
+  type TableDetail,
   type DbSearchRequest,
   type DbSearchResponse,
   type DeleteRowsRequest,
@@ -149,6 +158,185 @@ export const api = {
       method: 'POST',
       body,
     }),
+};
+
+/** Rapport d'une opération de maintenance (CHECK, ANALYZE, integrity_check…). */
+export interface MaintenanceReport {
+  sql: string;
+  fields: string[];
+  rows: unknown[][];
+}
+export type StructureResult = StructureResponse & { reports?: MaintenanceReport[] };
+
+export interface TableStructure {
+  detail: TableDetail;
+  columns: ColumnInfo[];
+  indexes: IndexInfo[];
+  foreignKeys: ForeignKeyInfo[];
+}
+
+const tbl = (srv: string, db: string, table: string, schema?: string, sub = '') =>
+  `/srv/${enc(srv)}/db/${enc(db)}/tables/${enc(table)}${sub}${schemaQuery(schema)}`;
+const dbPath = (srv: string, db: string, sub: string, schema?: string) =>
+  `/srv/${enc(srv)}/db/${enc(db)}${sub}${schemaQuery(schema)}`;
+
+/** Opérations de structure : preview = true renvoie le SQL sans l'exécuter. */
+export const ddl = {
+  collations: (srv: string) =>
+    call<{ collations: CollationInfo[] }>(`/srv/${enc(srv)}/collations`).then((r) => r.collations),
+  createDatabase: (
+    srv: string,
+    body: { name: string; collation?: string; template?: string; preview?: boolean },
+  ) => call<StructureResult>(`/srv/${enc(srv)}/databases`, { method: 'POST', body }),
+  dropDatabases: (srv: string, names: string[], preview?: boolean) =>
+    call<StructureResult>(`/srv/${enc(srv)}/databases`, { method: 'DELETE', body: { names, preview } }),
+  databaseOperation: (srv: string, db: string, body: Record<string, unknown>) =>
+    call<StructureResult>(dbPath(srv, db, '/operations'), { method: 'POST', body }),
+  createSchema: (srv: string, db: string, name: string, preview?: boolean) =>
+    call<StructureResult>(dbPath(srv, db, '/schemas'), { method: 'POST', body: { name, preview } }),
+  dropSchema: (srv: string, db: string, name: string, cascade: boolean, preview?: boolean) =>
+    call<StructureResult>(dbPath(srv, db, '/schemas'), {
+      method: 'DELETE',
+      body: { name, cascade, preview },
+    }),
+  createTable: (
+    srv: string,
+    db: string,
+    schema: string | undefined,
+    body: CreateTableRequest & { preview?: boolean },
+  ) => call<StructureResult>(dbPath(srv, db, '/tables', schema), { method: 'POST', body }),
+  bulk: (
+    srv: string,
+    db: string,
+    schema: string | undefined,
+    action: string,
+    tables: string[],
+    preview?: boolean,
+  ) =>
+    call<StructureResult>(dbPath(srv, db, '/tables/bulk', schema), {
+      method: 'POST',
+      body: { action, tables, preview },
+    }),
+  createView: (srv: string, db: string, schema: string | undefined, body: Record<string, unknown>) =>
+    call<StructureResult>(dbPath(srv, db, '/views', schema), { method: 'POST', body }),
+
+  structure: (srv: string, db: string, table: string, schema?: string) =>
+    call<TableStructure>(tbl(srv, db, table, schema, '/structure')),
+  showCreate: (srv: string, db: string, table: string, schema?: string) =>
+    call<{ sql: string }>(tbl(srv, db, table, schema, '/create')).then((r) => r.sql),
+  addColumns: (
+    srv: string,
+    db: string,
+    table: string,
+    schema: string | undefined,
+    columns: ColumnDef[],
+    position: ColumnPosition,
+    preview?: boolean,
+  ) =>
+    call<StructureResult>(tbl(srv, db, table, schema, '/columns'), {
+      method: 'POST',
+      body: { columns, position, preview },
+    }),
+  changeColumns: (
+    srv: string,
+    db: string,
+    table: string,
+    schema: string | undefined,
+    changes: { oldName: string; def: ColumnDef }[],
+    preview?: boolean,
+  ) =>
+    call<StructureResult>(tbl(srv, db, table, schema, '/columns'), {
+      method: 'PATCH',
+      body: { changes, preview },
+    }),
+  dropColumns: (
+    srv: string,
+    db: string,
+    table: string,
+    schema: string | undefined,
+    names: string[],
+    preview?: boolean,
+  ) =>
+    call<StructureResult>(tbl(srv, db, table, schema, '/columns'), {
+      method: 'DELETE',
+      body: { names, preview },
+    }),
+  orderColumns: (
+    srv: string,
+    db: string,
+    table: string,
+    schema: string | undefined,
+    order: string[],
+    preview?: boolean,
+  ) =>
+    call<StructureResult>(tbl(srv, db, table, schema, '/columns/order'), {
+      method: 'POST',
+      body: { order, preview },
+    }),
+  createIndex: (
+    srv: string,
+    db: string,
+    table: string,
+    schema: string | undefined,
+    body: {
+      kind: IndexKind;
+      name?: string;
+      columns: { name: string; length?: number | null }[];
+      method?: string;
+      preview?: boolean;
+    },
+  ) => call<StructureResult>(tbl(srv, db, table, schema, '/indexes'), { method: 'POST', body }),
+  dropIndex: (
+    srv: string,
+    db: string,
+    table: string,
+    schema: string | undefined,
+    name: string,
+    preview?: boolean,
+  ) =>
+    call<StructureResult>(tbl(srv, db, table, schema, '/indexes'), {
+      method: 'DELETE',
+      body: { name, preview },
+    }),
+  renameIndex: (
+    srv: string,
+    db: string,
+    table: string,
+    schema: string | undefined,
+    name: string,
+    newName: string,
+    preview?: boolean,
+  ) =>
+    call<StructureResult>(tbl(srv, db, table, schema, '/indexes'), {
+      method: 'PATCH',
+      body: { name, newName, preview },
+    }),
+  addForeignKey: (
+    srv: string,
+    db: string,
+    table: string,
+    schema: string | undefined,
+    body: Record<string, unknown>,
+  ) => call<StructureResult>(tbl(srv, db, table, schema, '/foreign-keys'), { method: 'POST', body }),
+  dropForeignKey: (
+    srv: string,
+    db: string,
+    table: string,
+    schema: string | undefined,
+    name: string,
+    preview?: boolean,
+  ) =>
+    call<StructureResult>(tbl(srv, db, table, schema, '/foreign-keys'), {
+      method: 'DELETE',
+      body: { name, preview },
+    }),
+  tableOperation: (
+    srv: string,
+    db: string,
+    table: string,
+    schema: string | undefined,
+    body: Record<string, unknown>,
+  ) => call<StructureResult>(tbl(srv, db, table, schema, '/operations'), { method: 'POST', body }),
 };
 
 export type { ColumnInfo };

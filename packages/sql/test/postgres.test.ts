@@ -133,4 +133,49 @@ describe.skipIf(!url)('dialecte PostgreSQL', () => {
     await postgresDialect.cancel(params, conn.backendId(db)!);
     expect(await running).toMatchObject({ sqlState: '57014' });
   });
+
+  it('introspection de structure : colonnes enrichies, index, clés étrangères, CREATE reconstitué', async () => {
+    await conn.query('CREATE TABLE music.label (id serial PRIMARY KEY, nom text NOT NULL UNIQUE)', [], db);
+    await conn.query(
+      `CREATE TABLE music.disque (id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, label_id int REFERENCES music.label(id) ON DELETE SET NULL,
+         titre varchar(80) NOT NULL DEFAULT 'sans titre', prix numeric(6,2), ttc numeric GENERATED ALWAYS AS (prix * 1.2) STORED, tags text[])`,
+      [],
+      db,
+    );
+    await conn.query('CREATE INDEX disque_tags ON music.disque USING gin (tags)', [], db);
+    const label = await conn.listColumns(db, 'label', 'music');
+    expect(label[0]).toMatchObject({ name: 'id', autoIncrement: true, identity: null });
+    const cols = await conn.listColumns(db, 'disque', 'music');
+    expect(cols[0]).toMatchObject({ identity: 'always', defaultSql: null });
+    expect(cols[2]).toMatchObject({ defaultSql: "'sans titre'::character varying" });
+    expect(cols[4]).toMatchObject({
+      generated: { expression: '(prix * 1.2)', stored: true },
+      defaultSql: null,
+    });
+    const idx = await conn.listIndexes(db, 'disque', 'music');
+    expect(idx.map((i) => [i.name, i.kind, i.method, i.constraint])).toEqual([
+      ['disque_pkey', 'PRIMARY', 'btree', true],
+      ['disque_tags', 'INDEX', 'gin', false],
+    ]);
+    expect(await conn.listForeignKeys(db, 'disque', 'music')).toEqual([
+      {
+        name: 'disque_label_id_fkey',
+        columns: ['label_id'],
+        refSchema: 'music',
+        refTable: 'label',
+        refColumns: ['id'],
+        onDelete: 'SET NULL',
+        onUpdate: 'NO ACTION',
+      },
+    ]);
+    const create = await conn.showCreate(db, 'disque', 'music');
+    expect(create).toContain('"id" integer GENERATED ALWAYS AS IDENTITY NOT NULL');
+    // Schéma omis s'il est dans le search_path de la connexion.
+    expect(create).toMatch(
+      /CONSTRAINT "disque_label_id_fkey" FOREIGN KEY \(label_id\) REFERENCES (music\.)?label\(id\) ON DELETE SET NULL/,
+    );
+    expect(create).toContain('CREATE INDEX disque_tags ON music.disque USING gin (tags);');
+    expect((await conn.listCollations()).length).toBeGreaterThan(1);
+    expect(await conn.tableDetail(db, 'v_artist', 'music')).toMatchObject({ kind: 'view' });
+  });
 });

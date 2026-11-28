@@ -29,7 +29,10 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
     let status = 500;
     let body: ApiErrorBody = { code: 'INTERNAL', message: 'Erreur interne du serveur' };
 
-    if (err instanceof HttpError) {
+    if ((err as Error).name === 'DdlError') {
+      status = 400;
+      body = { code: 'DDL', message: (err as Error).message };
+    } else if (err instanceof HttpError) {
       status = err.status;
       body = { code: err.code, message: err.message };
     } else if (err instanceof DialectError) {
@@ -40,6 +43,8 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
         message: err.message,
         sqlState: err.sqlState,
         errno: err.errno,
+        // Instruction fautive (opérations de structure en plusieurs instructions).
+        sql: (err as DialectError & { sql?: string }).sql,
       };
     } else if ((err as { name?: string }).name === 'ZodError') {
       status = 400;

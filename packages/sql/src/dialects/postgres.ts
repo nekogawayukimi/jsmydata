@@ -1,4 +1,14 @@
-import type { ColumnInfo, DatabaseInfo, SchemaInfo, TableInfo } from '@jsmydata/shared';
+import type {
+  CollationInfo,
+  ColumnInfo,
+  DatabaseInfo,
+  FkAction,
+  ForeignKeyInfo,
+  IndexInfo,
+  SchemaInfo,
+  TableDetail,
+  TableInfo,
+} from '@jsmydata/shared';
 import { quoteAnsiIdent, quoteAnsiLiteral } from '../quote.js';
 import {
   DialectError,
@@ -177,17 +187,23 @@ class PostgresConnection implements Connection {
             : generated === 's'
               ? 'GENERATED ALWAYS AS (…) STORED'
               : null;
+      const def = r.def === null || r.def === undefined ? null : String(r.def);
       return {
         position: Number(r.position),
         name: String(r.name),
         type: String(r.type),
         nullable: Boolean(r.nullable),
-        default: r.def === null || r.def === undefined ? null : String(r.def),
+        default: generated === 's' ? null : def,
         collation: r.collation ? String(r.collation) : null,
         primaryKey: Boolean(r.pk),
         extra,
         comment: r.comment ? String(r.comment) : null,
-      };
+        // Colonne générée : pg_attrdef contient l'expression de génération, pas une valeur par défaut.
+        defaultSql: generated === 's' ? null : def,
+        autoIncrement: /^nextval\(/i.test(def ?? ''),
+        identity: identity === 'a' ? 'always' : identity === 'd' ? 'by default' : null,
+        generated: generated === 's' ? { expression: def, stored: true } : null,
+      } satisfies ColumnInfo;
     });
   }
 
@@ -288,6 +304,152 @@ class PostgresConnection implements Connection {
       database,
     );
     return rows.filter((r) => !r.nullable).map((r) => r.cols as string[]);
+  }
+
+  async listIndexes(database: string, table: string, schema = 'public'): Promise<IndexInfo[]> {
+    const { rows } = await this.query(
+      `SELECT ic.relname AS name, i.indisprimary AS pk, i.indisunique AS uq, am.amname AS method,
+              ARRAY(SELECT pg_get_indexdef(i.indexrelid, k, true) FROM generate_series(1, i.indnkeyatts) k) AS cols,
+              EXISTS (SELECT 1 FROM pg_constraint co WHERE co.conindid = i.indexrelid AND co.contype IN ('p', 'u')) AS con,
+              obj_description(ic.oid, 'pg_class') AS comment
+         FROM pg_index i
+         JOIN pg_class c ON c.oid = i.indrelid
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         JOIN pg_class ic ON ic.oid = i.indexrelid
+         JOIN pg_am am ON am.oid = ic.relam
+        WHERE n.nspname = $1 AND c.relname = $2
+        ORDER BY i.indisprimary DESC, ic.relname`,
+      [schema, table],
+      database,
+    );
+    return rows.map((r) => ({
+      name: String(r.name),
+      kind: r.pk ? 'PRIMARY' : r.uq ? 'UNIQUE' : 'INDEX',
+      columns: (r.cols as string[]).map((name) => ({ name, length: null })),
+      method: String(r.method),
+      cardinality: null,
+      comment: r.comment ? String(r.comment) : null,
+      constraint: Boolean(r.con),
+    }));
+  }
+
+  async listForeignKeys(database: string, table: string, schema = 'public'): Promise<ForeignKeyInfo[]> {
+    const { rows } = await this.query(
+      `SELECT co.conname AS name, rn.nspname AS rschema, rc.relname AS rtable, co.confupdtype AS upd, co.confdeltype AS del,
+              ARRAY(SELECT a.attname::text FROM unnest(co.conkey) WITH ORDINALITY k(n, o) JOIN pg_attribute a ON a.attrelid = co.conrelid AND a.attnum = k.n ORDER BY k.o) AS cols,
+              ARRAY(SELECT a.attname::text FROM unnest(co.confkey) WITH ORDINALITY k(n, o) JOIN pg_attribute a ON a.attrelid = co.confrelid AND a.attnum = k.n ORDER BY k.o) AS rcols
+         FROM pg_constraint co
+         JOIN pg_class c ON c.oid = co.conrelid
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         JOIN pg_class rc ON rc.oid = co.confrelid
+         JOIN pg_namespace rn ON rn.oid = rc.relnamespace
+        WHERE co.contype = 'f' AND n.nspname = $1 AND c.relname = $2
+        ORDER BY co.conname`,
+      [schema, table],
+      database,
+    );
+    const act = (c: string): FkAction =>
+      (({ a: 'NO ACTION', r: 'RESTRICT', c: 'CASCADE', n: 'SET NULL', d: 'SET DEFAULT' })[c] as FkAction) ??
+      'NO ACTION';
+    return rows.map((r) => ({
+      name: String(r.name),
+      columns: r.cols as string[],
+      refSchema: String(r.rschema),
+      refTable: String(r.rtable),
+      refColumns: r.rcols as string[],
+      onDelete: act(String(r.del)),
+      onUpdate: act(String(r.upd)),
+    }));
+  }
+
+  async tableDetail(database: string, table: string, schema = 'public'): Promise<TableDetail | null> {
+    const { rows } = await this.query(
+      `SELECT c.relname AS name, c.relkind AS kind, obj_description(c.oid, 'pg_class') AS comment, c.reltuples::bigint AS rows_,
+              pg_table_size(c.oid) AS dl, pg_indexes_size(c.oid) AS il,
+              CASE WHEN c.relkind IN ('v', 'm') THEN pg_get_viewdef(c.oid, true) END AS vd
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = $1 AND c.relname = $2 AND c.relkind IN ('r', 'p', 'v', 'm', 'f')`,
+      [schema, table],
+      database,
+    );
+    const r = rows[0];
+    if (!r) return null;
+    const k = String(r.kind);
+    const kind = k === 'v' ? 'view' : k === 'm' ? 'materialized_view' : 'table';
+    const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+    return {
+      name: String(r.name),
+      kind,
+      comment: r.comment ? String(r.comment) : null,
+      rows: kind === 'view' || n(r.rows_)! < 0 ? null : n(r.rows_),
+      dataLength: n(r.dl),
+      indexLength: n(r.il),
+      viewDefinition: r.vd ? String(r.vd).trim().replace(/;$/, '') : null,
+    };
+  }
+
+  /** PostgreSQL n'a pas de SHOW CREATE TABLE : la définition est reconstituée depuis le catalogue. */
+  async showCreate(database: string, table: string, schema = 'public'): Promise<string> {
+    const t = `${quoteAnsiIdent(schema)}.${quoteAnsiIdent(table)}`;
+    const detail = await this.tableDetail(database, table, schema);
+    if (!detail) throw new DialectError(`Relation introuvable : ${table}`, 'NOT_FOUND');
+    if (detail.kind !== 'table') {
+      return `CREATE ${detail.kind === 'materialized_view' ? 'MATERIALIZED ' : ''}VIEW ${t} AS\n${detail.viewDefinition ?? ''};`;
+    }
+    const cols = await this.listColumns(database, table, schema);
+    const lines = cols.map((c) => {
+      let l = `  ${quoteAnsiIdent(c.name)} ${c.type}`;
+      if (c.collation) l += ` COLLATE ${quoteAnsiIdent(c.collation)}`;
+      if (c.generated) l += ` GENERATED ALWAYS AS (${c.generated.expression}) STORED`;
+      if (c.identity) l += ` GENERATED ${c.identity === 'always' ? 'ALWAYS' : 'BY DEFAULT'} AS IDENTITY`;
+      if (!c.nullable) l += ' NOT NULL';
+      if (c.defaultSql) l += ` DEFAULT ${c.defaultSql}`;
+      return l;
+    });
+    const cons = await this.query(
+      `SELECT co.conname AS name, pg_get_constraintdef(co.oid, true) AS def
+         FROM pg_constraint co JOIN pg_class c ON c.oid = co.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = $1 AND c.relname = $2 AND co.contype IN ('p', 'u', 'f', 'c', 'x')
+        ORDER BY co.contype = 'p' DESC, co.conname`,
+      [schema, table],
+      database,
+    );
+    for (const r of cons.rows) lines.push(`  CONSTRAINT ${quoteAnsiIdent(String(r.name))} ${String(r.def)}`);
+    const idx = await this.query(
+      `SELECT pg_get_indexdef(i.indexrelid) AS def FROM pg_index i
+         JOIN pg_class c ON c.oid = i.indrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = $1 AND c.relname = $2
+          AND NOT EXISTS (SELECT 1 FROM pg_constraint co WHERE co.conindid = i.indexrelid)
+        ORDER BY 1`,
+      [schema, table],
+      database,
+    );
+    let out = `CREATE TABLE ${t} (\n${lines.join(',\n')}\n);`;
+    for (const r of idx.rows) out += `\n${String(r.def)};`;
+    if (detail.comment) out += `\nCOMMENT ON TABLE ${t} IS ${quoteAnsiLiteral(detail.comment)};`;
+    for (const c of cols)
+      if (c.comment)
+        out += `\nCOMMENT ON COLUMN ${t}.${quoteAnsiIdent(c.name)} IS ${quoteAnsiLiteral(c.comment)};`;
+    return out;
+  }
+
+  async listCollations(): Promise<CollationInfo[]> {
+    const { rows } = await this.query(
+      `SELECT collname AS c FROM pg_collation
+        WHERE collencoding IN (-1, (SELECT encoding FROM pg_database WHERE datname = current_database()))
+        ORDER BY collname = 'default' DESC, collname`,
+    );
+    return rows.map((r) => ({ collation: String(r.c), isDefault: String(r.c) === 'default' }));
+  }
+
+  /** Ferme le client de cette base : PostgreSQL refuse DROP / RENAME / TEMPLATE sur une base en cours d'utilisation. */
+  async forget(database: string): Promise<void> {
+    if (database === this.defaultDb) return;
+    const c = this.clients.get(database);
+    this.clients.delete(database);
+    this.ready.delete(database);
+    this.searchPath.delete(database);
+    await c?.then((client) => client.end()).catch(() => undefined);
   }
 
   backendId(database?: string): number | null {

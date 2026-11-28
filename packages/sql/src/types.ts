@@ -1,10 +1,14 @@
 import type {
   Capabilities,
+  CollationInfo,
   ColumnInfo,
   DatabaseInfo,
   Engine,
   FieldMeta,
+  ForeignKeyInfo,
+  IndexInfo,
   SchemaInfo,
+  TableDetail,
   TableInfo,
 } from '@jsmydata/shared';
 
@@ -64,6 +68,14 @@ export interface Connection {
   uniqueKeys(database: string, table: string, schema?: string): Promise<string[][]>;
   /** Identifiant de la session côté SGBD (pour annuler une requête), pour la base indiquée. */
   backendId(database?: string): number | null;
+  listIndexes(database: string, table: string, schema?: string): Promise<IndexInfo[]>;
+  listForeignKeys(database: string, table: string, schema?: string): Promise<ForeignKeyInfo[]>;
+  tableDetail(database: string, table: string, schema?: string): Promise<TableDetail | null>;
+  /** Instruction CREATE de la table ou de la vue. */
+  showCreate(database: string, table: string, schema?: string): Promise<string>;
+  listCollations(): Promise<CollationInfo[]>;
+  /** Libère les connexions ouvertes sur une base (avant DROP / RENAME / TEMPLATE sous PostgreSQL). */
+  forget(database: string): Promise<void>;
   serverVersion(): Promise<{ product: string; version: string }>;
   currentUser(): Promise<string>;
   listDatabases(): Promise<DatabaseInfo[]>;

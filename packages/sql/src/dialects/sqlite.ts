@@ -1,4 +1,14 @@
-import type { ColumnInfo, DatabaseInfo, SchemaInfo, TableInfo } from '@jsmydata/shared';
+import type {
+  CollationInfo,
+  ColumnInfo,
+  DatabaseInfo,
+  FkAction,
+  ForeignKeyInfo,
+  IndexInfo,
+  SchemaInfo,
+  TableDetail,
+  TableInfo,
+} from '@jsmydata/shared';
 import { firstKeyword } from '../analyze.js';
 import { quoteAnsiIdent, quoteAnsiLiteral } from '../quote.js';
 import {
@@ -94,29 +104,156 @@ class SqliteConnection implements Connection {
     return tables;
   }
 
+  /** Instruction CREATE enregistrée par SQLite pour un objet de la base. */
+  async schemaSql(database: string, name: string): Promise<{ type: string; sql: string } | null> {
+    const { rows } = await this.query(
+      `SELECT type, sql FROM ${quoteAnsiIdent(database)}.sqlite_schema WHERE name = ?`,
+      [name],
+    );
+    const r = rows[0];
+    return r ? { type: String(r.type), sql: String(r.sql ?? '') } : null;
+  }
+
   async listColumns(database: string, table: string): Promise<ColumnInfo[]> {
     const { rows } = await this.query(
       `SELECT cid, name, type, "notnull" AS nn, dflt_value AS def, pk, hidden FROM pragma_table_xinfo(?, ?)`,
       [table, database],
     );
+    const sql = (await this.schemaSql(database, table))?.sql ?? '';
+    const pkCols = rows.filter((r) => Number(r.pk) > 0);
+    // AUTOINCREMENT : uniquement sur une clé primaire INTEGER unique.
+    const auto =
+      /\bAUTOINCREMENT\b/i.test(sql) && pkCols.length === 1 && /^integer$/i.test(String(pkCols[0]!.type));
     return rows.map((r) => {
       const hidden = Number(r.hidden ?? 0);
+      const def = r.def === null || r.def === undefined ? null : String(r.def);
       return {
         position: Number(r.cid) + 1,
         name: String(r.name),
         type: String(r.type || ''),
-        nullable: Number(r.nn) === 0,
-        default: r.def === null || r.def === undefined ? null : String(r.def),
+        nullable: Number(r.nn) === 0 && !(Number(r.pk) > 0 && /^integer$/i.test(String(r.type))),
+        default: def,
         primaryKey: Number(r.pk) > 0,
         extra:
           hidden === 2
             ? 'GENERATED ALWAYS AS (…) VIRTUAL'
             : hidden === 3
               ? 'GENERATED ALWAYS AS (…) STORED'
-              : null,
-      };
+              : auto && Number(r.pk) > 0
+                ? 'AUTOINCREMENT'
+                : null,
+        defaultSql: def,
+        autoIncrement: auto && Number(r.pk) > 0,
+        generated: hidden === 2 || hidden === 3 ? { expression: null, stored: hidden === 3 } : null,
+      } satisfies ColumnInfo;
     });
   }
+
+  async listIndexes(database: string, table: string): Promise<IndexInfo[]> {
+    const list = await this.query(
+      `SELECT name, "unique" AS uq, origin, partial FROM pragma_index_list(?, ?) ORDER BY origin = 'pk' DESC, name`,
+      [table, database],
+    );
+    const out: IndexInfo[] = [];
+    for (const r of list.rows) {
+      const cols = await this.query(`SELECT name FROM pragma_index_info(?, ?) ORDER BY seqno`, [
+        String(r.name),
+        database,
+      ]);
+      const origin = String(r.origin);
+      out.push({
+        name: String(r.name),
+        kind: origin === 'pk' ? 'PRIMARY' : Number(r.uq) === 1 ? 'UNIQUE' : 'INDEX',
+        columns: cols.rows.map((c) => ({
+          name: c.name === null ? '(expression)' : String(c.name),
+          length: null,
+        })),
+        method: null,
+        cardinality: null,
+        constraint: origin !== 'c',
+      });
+    }
+    // INTEGER PRIMARY KEY : alias de rowid, sans index propre.
+    if (!out.some((i) => i.kind === 'PRIMARY')) {
+      const pk = await this.query(`SELECT name FROM pragma_table_xinfo(?, ?) WHERE pk > 0 ORDER BY pk`, [
+        table,
+        database,
+      ]);
+      if (pk.rows.length)
+        out.unshift({
+          name: 'PRIMARY',
+          kind: 'PRIMARY',
+          columns: pk.rows.map((c) => ({ name: String(c.name), length: null })),
+          constraint: true,
+        });
+    }
+    return out;
+  }
+
+  async listForeignKeys(database: string, table: string): Promise<ForeignKeyInfo[]> {
+    const { rows } = await this.query(
+      `SELECT id, seq, "table" AS rtable, "from" AS col, "to" AS rcol, on_update AS upd, on_delete AS del
+         FROM pragma_foreign_key_list(?, ?) ORDER BY id, seq`,
+      [table, database],
+    );
+    const map = new Map<number, ForeignKeyInfo>();
+    for (const r of rows) {
+      const id = Number(r.id);
+      let fk = map.get(id);
+      if (!fk) {
+        fk = {
+          name: `fk_${id}`,
+          columns: [],
+          refTable: String(r.rtable),
+          refColumns: [],
+          onDelete: String(r.del) as FkAction,
+          onUpdate: String(r.upd) as FkAction,
+        };
+        map.set(id, fk);
+      }
+      fk.columns.push(String(r.col));
+      fk.refColumns.push(r.rcol === null ? '' : String(r.rcol));
+    }
+    return [...map.values()];
+  }
+
+  async tableDetail(database: string, table: string): Promise<TableDetail | null> {
+    const obj = await this.schemaSql(database, table);
+    if (!obj || !['table', 'view'].includes(obj.type)) return null;
+    const flags = await this.query(`SELECT wr, strict FROM pragma_table_list WHERE schema = ? AND name = ?`, [
+      database,
+      table,
+    ]).catch(() => null);
+    const f = flags?.rows[0];
+    const count =
+      obj.type === 'table'
+        ? await this.query(`SELECT COUNT(*) AS n FROM ${quoteAnsiIdent(database)}.${quoteAnsiIdent(table)}`)
+        : null;
+    const view = obj.type === 'view' ? (/\bAS\b([\s\S]*)$/i.exec(obj.sql)?.[1]?.trim() ?? null) : null;
+    return {
+      name: table,
+      kind: obj.type === 'view' ? 'view' : 'table',
+      rows: count ? Number(count.rows[0]?.n ?? 0) : null,
+      viewDefinition: view,
+      withoutRowid: f ? Number(f.wr) === 1 : /WITHOUT\s+ROWID\s*$/i.test(obj.sql),
+      strict: f ? Number(f.strict) === 1 : false,
+    };
+  }
+
+  async showCreate(database: string, table: string): Promise<string> {
+    const { rows } = await this.query(
+      `SELECT sql FROM ${quoteAnsiIdent(database)}.sqlite_schema WHERE (name = ? OR (tbl_name = ? AND type IN ('index', 'trigger'))) AND sql IS NOT NULL
+        ORDER BY type = 'table' DESC, type = 'view' DESC, name`,
+      [table, table],
+    );
+    return rows.map((r) => String(r.sql) + ';').join('\n');
+  }
+
+  async listCollations(): Promise<CollationInfo[]> {
+    return [{ collation: 'BINARY', isDefault: true }, { collation: 'NOCASE' }, { collation: 'RTRIM' }];
+  }
+
+  async forget(): Promise<void> {}
 
   async execute(sql: string, opts: ExecOptions = {}): Promise<ExecResult> {
     try {

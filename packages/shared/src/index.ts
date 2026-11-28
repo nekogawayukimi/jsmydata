@@ -141,6 +141,15 @@ export interface ColumnInfo {
   primaryKey: boolean;
   extra?: string | null;
   comment?: string | null;
+  /** Valeur par défaut sous forme d'expression SQL ('abc', 0, CURRENT_TIMESTAMP…), null si aucune. */
+  defaultSql?: string | null;
+  autoIncrement?: boolean;
+  /** PostgreSQL : colonne d'identité. */
+  identity?: 'always' | 'by default' | null;
+  /** Colonne générée (virtuelle ou stockée). */
+  generated?: { expression: string | null; stored: boolean } | null;
+  /** MySQL : ON UPDATE CURRENT_TIMESTAMP. */
+  onUpdateCurrentTimestamp?: boolean;
 }
 
 export interface ApiErrorBody {
@@ -374,3 +383,294 @@ export const SQL_FUNCTIONS: Record<Engine, { name: string; arg: boolean }[]> = {
     { name: 'UPPER', arg: true },
   ],
 };
+
+/* ------------------------------------------------------------------ */
+/* Lot 2 : structure                                                   */
+/* ------------------------------------------------------------------ */
+
+export type DefaultKind = 'none' | 'null' | 'value' | 'expression' | 'current_timestamp';
+
+/** Définition d'une colonne, telle que saisie dans le formulaire de structure. */
+export interface ColumnDef {
+  name: string;
+  /** Type de base : INT, VARCHAR, text[], numeric… */
+  type: string;
+  /** Longueur / valeurs : 255, 10,2, 'a','b' (ENUM/SET). */
+  length?: string;
+  unsigned?: boolean;
+  zerofill?: boolean;
+  binary?: boolean;
+  nullable: boolean;
+  default: { kind: DefaultKind; value?: string };
+  collation?: string;
+  autoIncrement?: boolean;
+  /** PostgreSQL : GENERATED ALWAYS / BY DEFAULT AS IDENTITY. */
+  identity?: 'always' | 'by default' | null;
+  comment?: string;
+  onUpdateCurrentTimestamp?: boolean;
+  generated?: { expression: string; stored: boolean } | null;
+}
+
+/** Position d'une nouvelle colonne (MySQL) : en premier, après une colonne, ou à la fin. */
+export type ColumnPosition = { first: true } | { after: string } | null;
+
+export type IndexKind = 'PRIMARY' | 'UNIQUE' | 'INDEX' | 'FULLTEXT' | 'SPATIAL';
+
+export interface IndexColumn {
+  name: string;
+  /** Longueur de préfixe (MySQL). */
+  length?: number | null;
+}
+
+export interface IndexInfo {
+  name: string;
+  kind: IndexKind;
+  columns: IndexColumn[];
+  /** Méthode : BTREE, HASH, GIN… */
+  method?: string | null;
+  cardinality?: number | null;
+  comment?: string | null;
+  /** Index porté par une contrainte (PRIMARY KEY / UNIQUE) : on supprime la contrainte. */
+  constraint?: boolean;
+}
+
+export type FkAction = 'RESTRICT' | 'CASCADE' | 'SET NULL' | 'NO ACTION' | 'SET DEFAULT';
+
+export interface ForeignKeyInfo {
+  name: string;
+  columns: string[];
+  refDb?: string | null;
+  refSchema?: string | null;
+  refTable: string;
+  refColumns: string[];
+  onDelete: FkAction;
+  onUpdate: FkAction;
+}
+
+/** Informations d'une table : options et espace utilisé (onglets Structure et Opérations). */
+export interface TableDetail {
+  name: string;
+  kind: TableKind;
+  engine?: string | null;
+  collation?: string | null;
+  comment?: string | null;
+  rows?: number | null;
+  autoIncrement?: number | null;
+  rowFormat?: string | null;
+  dataLength?: number | null;
+  indexLength?: number | null;
+  dataFree?: number | null;
+  createTime?: string | null;
+  updateTime?: string | null;
+  /** Définition d'une vue (SELECT …). */
+  viewDefinition?: string | null;
+  /** SQLite : WITHOUT ROWID / STRICT. */
+  withoutRowid?: boolean;
+  strict?: boolean;
+}
+
+export interface CollationInfo {
+  collation: string;
+  charset?: string | null;
+  isDefault?: boolean;
+}
+
+export interface CreateTableRequest {
+  name: string;
+  columns: ColumnDef[];
+  /** Index déclarés dans le formulaire (colonne « Index » de phpMyAdmin). */
+  indexes?: { kind: IndexKind; columns: string[]; name?: string }[];
+  comment?: string;
+  engine?: string;
+  collation?: string;
+  /** SQLite. */
+  strict?: boolean;
+  withoutRowid?: boolean;
+  ifNotExists?: boolean;
+}
+
+/** Toute requête de structure accepte preview : renvoie le SQL sans l'exécuter. */
+export interface StructureResponse {
+  sql: string[];
+  executed: boolean;
+}
+
+export type TableMaintenance =
+  'ANALYZE' | 'CHECK' | 'OPTIMIZE' | 'REPAIR' | 'CHECKSUM' | 'FLUSH' | 'VACUUM' | 'REINDEX' | 'INTEGRITY';
+
+/** Opérations proposées par moteur dans l'onglet Opérations et les actions groupées. */
+export const MAINTENANCE: Record<Engine, TableMaintenance[]> = {
+  mysql: ['CHECK', 'ANALYZE', 'CHECKSUM', 'OPTIMIZE', 'REPAIR', 'FLUSH'],
+  postgres: ['ANALYZE', 'VACUUM', 'REINDEX'],
+  sqlite: ['ANALYZE', 'INTEGRITY', 'VACUUM'],
+};
+
+/** Types proposés dans le formulaire de colonne, regroupés comme dans phpMyAdmin. */
+export const COLUMN_TYPES: Record<Engine, { group: string; types: string[] }[]> = {
+  mysql: [
+    {
+      group: 'Numeric',
+      types: [
+        'TINYINT',
+        'SMALLINT',
+        'MEDIUMINT',
+        'INT',
+        'BIGINT',
+        'DECIMAL',
+        'FLOAT',
+        'DOUBLE',
+        'BIT',
+        'BOOLEAN',
+        'SERIAL',
+      ],
+    },
+    { group: 'Date and time', types: ['DATE', 'DATETIME', 'TIMESTAMP', 'TIME', 'YEAR'] },
+    {
+      group: 'String',
+      types: [
+        'CHAR',
+        'VARCHAR',
+        'TINYTEXT',
+        'TEXT',
+        'MEDIUMTEXT',
+        'LONGTEXT',
+        'BINARY',
+        'VARBINARY',
+        'TINYBLOB',
+        'BLOB',
+        'MEDIUMBLOB',
+        'LONGBLOB',
+        'ENUM',
+        'SET',
+        'UUID',
+        'INET6',
+      ],
+    },
+    {
+      group: 'Spatial',
+      types: [
+        'GEOMETRY',
+        'POINT',
+        'LINESTRING',
+        'POLYGON',
+        'MULTIPOINT',
+        'MULTILINESTRING',
+        'MULTIPOLYGON',
+        'GEOMETRYCOLLECTION',
+      ],
+    },
+    { group: 'JSON', types: ['JSON'] },
+  ],
+  postgres: [
+    {
+      group: 'Numeric',
+      types: [
+        'smallint',
+        'integer',
+        'bigint',
+        'numeric',
+        'real',
+        'double precision',
+        'smallserial',
+        'serial',
+        'bigserial',
+        'money',
+      ],
+    },
+    { group: 'Date and time', types: ['date', 'time', 'timetz', 'timestamp', 'timestamptz', 'interval'] },
+    { group: 'String', types: ['character', 'character varying', 'text', 'citext', 'bytea', 'uuid'] },
+    {
+      group: 'Other',
+      types: [
+        'boolean',
+        'json',
+        'jsonb',
+        'xml',
+        'inet',
+        'cidr',
+        'macaddr',
+        'tsvector',
+        'point',
+        'integer[]',
+        'text[]',
+      ],
+    },
+  ],
+  sqlite: [{ group: 'Affinity', types: ['INTEGER', 'TEXT', 'REAL', 'NUMERIC', 'BLOB', 'ANY'] }],
+};
+
+/* ------------------------- colonnes : lecture ------------------------- */
+
+const CURRENT_TS = /^(current_timestamp|now)\s*(\(\s*\d*\s*\))?$|^localtimestamp$/i;
+
+/** Interprète une valeur par défaut SQL ('abc', 0, NULL, CURRENT_TIMESTAMP, expression). */
+export function parseDefaultSql(sql: string | null | undefined): { kind: DefaultKind; value?: string } {
+  if (sql === null || sql === undefined) return { kind: 'none' };
+  let s = sql.trim();
+  // PostgreSQL : 'abc'::text, NULL::character varying
+  const cast = /^(.*?)::[\w\s".[\]]+$/s.exec(s);
+  if (cast && !/^'.*'$/s.test(s)) s = cast[1]!.trim();
+  if (/^null$/i.test(s)) return { kind: 'null' };
+  if (CURRENT_TS.test(s)) return { kind: 'current_timestamp' };
+  const quoted = /^'((?:[^'\\]|''|\\.)*)'$/s.exec(s);
+  if (quoted) return { kind: 'value', value: quoted[1]!.replace(/''/g, "'").replace(/\\(.)/g, '$1') };
+  if (/^-?\d+(\.\d+)?$/.test(s)) return { kind: 'value', value: s };
+  if (/^(true|false)$/i.test(s)) return { kind: 'value', value: s.toLowerCase() };
+  // Expression : parenthèses extérieures retirées (MySQL 8 et SQLite les exigent, on les remet à l'écriture).
+  const paren = /^\((.*)\)$/s.exec(s);
+  return { kind: 'expression', value: paren ? paren[1]!.trim() : s };
+}
+
+/** Sépare « varchar(255) », « int(10) unsigned zerofill », « enum('a','b') », « numeric(10,2)[] ». */
+export function splitColumnType(type: string): {
+  base: string;
+  length?: string;
+  unsigned: boolean;
+  zerofill: boolean;
+} {
+  const open = type.indexOf('(');
+  const close = type.lastIndexOf(')');
+  let base = type;
+  let length: string | undefined;
+  let rest = '';
+  if (open > 0 && close > open) {
+    base = type.slice(0, open) + type.slice(close + 1);
+    length = type.slice(open + 1, close);
+    rest = type.slice(close + 1);
+  }
+  const unsigned = /\bunsigned\b/i.test(rest || type);
+  const zerofill = /\bzerofill\b/i.test(rest || type);
+  base = base
+    .replace(/\b(unsigned|zerofill)\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { base, length, unsigned, zerofill };
+}
+
+/** Colonne lue en base → définition éditable dans le formulaire. */
+export function columnInfoToDef(engine: Engine, c: ColumnInfo): ColumnDef {
+  const t = splitColumnType(c.type);
+  let def = parseDefaultSql(c.defaultSql ?? null);
+  const serial = engine === 'postgres' && /^nextval\(/i.test(c.defaultSql ?? '');
+  if (serial) def = { kind: 'none' };
+  // Colonne NULL sans valeur par défaut : DEFAULT NULL implicite (affiché « NULL » comme phpMyAdmin).
+  if (def.kind === 'none' && c.nullable && !c.generated && !serial) def = { kind: 'null' };
+  return {
+    name: c.name,
+    type: engine === 'mysql' ? t.base.toUpperCase() : t.base,
+    length: t.length,
+    unsigned: t.unsigned,
+    zerofill: t.zerofill,
+    nullable: c.nullable,
+    default: c.generated ? { kind: 'none' } : def,
+    collation: c.collation ?? undefined,
+    autoIncrement: Boolean(c.autoIncrement) || serial,
+    identity: c.identity ?? null,
+    comment: c.comment ?? undefined,
+    onUpdateCurrentTimestamp: Boolean(c.onUpdateCurrentTimestamp),
+    generated:
+      c.generated && c.generated.expression !== null
+        ? { expression: c.generated.expression, stored: c.generated.stored }
+        : null,
+  };
+}

@@ -485,6 +485,22 @@ export function ResultBanner(props: {
             [{t('result.explain')}]
           </button>
         ) : null}
+        {result.returnsRows && props.db ? (
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              const base = paths
+                .database(props.srv, props.db!, 'structure', props.schema)
+                .replace(/\/structure(\?|$)/, '/create-view$1');
+              navigate(
+                `${base}${base.includes('?') ? '&' : '?'}sql=${encodeURIComponent(result.sql.replace(/\nLIMIT \d+( OFFSET \d+)?$/, ''))}`,
+              );
+            }}
+          >
+            [{t('view.create')}]
+          </button>
+        ) : null}
         {props.onRefresh ? (
           <button type="button" className="link-button" onClick={props.onRefresh}>
             [{t('result.refresh')}]
