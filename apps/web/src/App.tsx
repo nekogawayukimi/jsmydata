@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { createBrowserRouter, Navigate, RouterProvider, useParams } from 'react-router';
 import { Layout } from './components/Layout';
 import { Browse } from './pages/Browse';
+import { ExportPage } from './pages/ExportPage';
+import { ImportPage } from './pages/ImportPage';
 import { CreateTable, TableColumns } from './pages/ColumnsForm';
 import { CreateView, DatabaseOperations, TableOperations } from './pages/Operations';
 import { DatabaseStructure } from './pages/DatabaseStructure';
@@ -44,7 +46,12 @@ const router = createBrowserRouter([
         element: (
           <TabPage
             tabs={SERVER_TABS}
-            screens={{ databases: () => <ServerDatabases />, sql: () => <SqlPage /> }}
+            screens={{
+              databases: () => <ServerDatabases />,
+              sql: () => <SqlPage />,
+              export: () => <ExportPage scope="server" />,
+              import: () => <ImportPage scope="server" />,
+            }}
           />
         ),
       },
@@ -61,6 +68,8 @@ const router = createBrowserRouter([
               sql: () => <SqlPage />,
               search: () => <DbSearch />,
               operations: () => <DatabaseOperations />,
+              export: () => <ExportPage scope="database" />,
+              import: () => <ImportPage scope="database" />,
             }}
           />
         ),
@@ -77,6 +86,8 @@ const router = createBrowserRouter([
               search: () => <TableSearch />,
               insert: () => <Insert />,
               operations: () => <TableOperations />,
+              export: () => <ExportPage scope="table" />,
+              import: () => <ImportPage scope="table" />,
             }}
           />
         ),

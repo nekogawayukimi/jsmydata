@@ -26,6 +26,9 @@
     }
   ],
   "SqliteDir": "./data",
+  "SaveDir": "./exports",
+  "UploadDir": "./imports",
+  "UploadMaxSizeMb": 2048,
   "LoginCookieValidity": 1440,
   "DefaultLang": "auto",
   "ThemeColorMode": "auto",

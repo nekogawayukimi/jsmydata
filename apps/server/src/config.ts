@@ -80,6 +80,14 @@ export const configSchema = z.object({
   MaxShowAllRows: z.coerce.number().int().positive().default(10_000),
   /** Durée maximale d'une requête lancée depuis l'interface (secondes, 0 = illimitée). */
   QueryTimeout: z.coerce.number().int().min(0).default(0),
+  /** Dossier où l'export peut enregistrer ses fichiers sur le serveur (désactivé si absent). */
+  SaveDir: z.string().optional(),
+  /** Dossier où l'import peut lire des fichiers déjà présents sur le serveur (désactivé si absent). */
+  UploadDir: z.string().optional(),
+  /** Taille maximale d'un fichier téléversé pour l'import, en Mo. */
+  UploadMaxSizeMb: z.coerce.number().positive().default(2048),
+  /** Dossier temporaire des fichiers téléversés (défaut : dossier temporaire du système). */
+  TempDir: z.string().optional(),
 });
 
 export type ServerConfig = z.infer<typeof serverSchema>;
@@ -186,6 +194,9 @@ export function loadConfig(opts: LoadOptions = {}): LoadedConfig {
   const config: AppConfig = {
     ...parsed.data,
     SqliteDir: resolve(cwd, parsed.data.SqliteDir ?? '.'),
+    SaveDir: parsed.data.SaveDir ? resolve(cwd, parsed.data.SaveDir) : undefined,
+    UploadDir: parsed.data.UploadDir ? resolve(cwd, parsed.data.UploadDir) : undefined,
+    TempDir: parsed.data.TempDir ? resolve(cwd, parsed.data.TempDir) : undefined,
   };
   // Identifiants stables : utilisés dans les URL du client.
   const used = new Set<string>();

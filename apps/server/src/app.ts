@@ -14,6 +14,7 @@ import { authRoutes } from './routes/auth.js';
 import { dataRoutes } from './routes/data.js';
 import { navigationRoutes } from './routes/navigation.js';
 import { structureRoutes } from './routes/structure.js';
+import { transferRoutes } from './routes/transfer.js';
 import type { Secret } from './secret.js';
 import { APP_VERSION } from './version.js';
 
@@ -107,6 +108,7 @@ export function createApp(opts: AppOptions) {
   api.use(authRoutes(ctx));
   api.use(navigationRoutes(ctx));
   api.use(structureRoutes(ctx));
+  api.use(transferRoutes(ctx));
   api.use(dataRoutes(ctx));
 
   api.use((_req, _res, next) => next(new HttpError(404, 'NOT_FOUND', 'Point d’accès API inconnu')));

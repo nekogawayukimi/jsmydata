@@ -674,3 +674,4 @@ export function columnInfoToDef(engine: Engine, c: ColumnInfo): ColumnDef {
         : null,
   };
 }
+export * from './transfer.js';

@@ -978,3 +978,47 @@ td.center {
   font-weight: 600;
   padding: 4px 0;
 }
+
+/* ---------- Lot 3 : import / export ---------- */
+.option-line {
+  display: block;
+  margin: 3px 0;
+}
+.form-row.option-line {
+  display: flex;
+}
+.indent {
+  margin: 4px 0 8px 24px;
+}
+.short-input {
+  width: 6em;
+}
+.form-actions {
+  margin: 12px 0;
+}
+.export-text {
+  min-height: 20em;
+}
+.export-tables td:first-child {
+  min-width: 14em;
+}
+.dropzone {
+  border: 2px dashed var(--panel-border);
+  border-radius: 6px;
+  padding: 18px;
+  text-align: center;
+  margin-bottom: 8px;
+}
+.dropzone.dragging {
+  border-color: var(--link);
+  background: var(--row-hover, rgba(0, 0, 0, 0.04));
+}
+.progress-panel progress {
+  width: 100%;
+  height: 14px;
+  margin: 6px 0;
+}
+.panel legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
