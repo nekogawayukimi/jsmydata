@@ -498,7 +498,8 @@ const en: Messages = {
     queryNote: 'The result of the query below will be exported.',
     noTable: 'Select at least one table.',
     pgMulti: 'PostgreSQL: each database is exported to its own SQL file, bundled in a zip archive.',
-    pgAllSchemas: 'All tables of all schemas are exported. To pick tables, first open a schema in the navigation panel.',
+    pgAllSchemas:
+      'All tables of all schemas are exported. To pick tables, first open a schema in the navigation panel.',
     pdfLatin: 'PDF: standard fonts, only Latin characters are rendered.',
   },
   mport: {

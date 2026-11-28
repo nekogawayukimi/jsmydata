@@ -499,7 +499,8 @@ const fr = {
     noTable: 'Sélectionnez au moins une table.',
     pgMulti:
       'PostgreSQL : chaque base est exportée dans son propre fichier SQL, réunis dans une archive zip.',
-    pgAllSchemas: 'Toutes les tables de tous les schémas sont exportées. Pour choisir des tables, ouvrez d’abord un schéma dans le panneau de navigation.',
+    pgAllSchemas:
+      'Toutes les tables de tous les schémas sont exportées. Pour choisir des tables, ouvrez d’abord un schéma dans le panneau de navigation.',
     pdfLatin: 'PDF : polices standard, seuls les caractères latins sont rendus.',
   },
   mport: {
