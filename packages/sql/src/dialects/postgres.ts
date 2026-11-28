@@ -17,8 +17,17 @@ import {
   type Dialect,
   type ExecOptions,
   type ExecResult,
+  type IterateOptions,
+  type RowBatch,
   type QueryResult,
 } from '../types.js';
+
+interface PgField {
+  name: string;
+  tableID: number;
+  columnID: number;
+  dataTypeID: number;
+}
 
 type Pg = typeof import('pg');
 type PgClient = InstanceType<Pg['Client']>;
@@ -217,12 +226,7 @@ class PostgresConnection implements Connection {
       }
       const res = await client.query({ text: sql, values: opts.params, rowMode: 'array' });
       const r = Array.isArray(res) ? res[res.length - 1] : res;
-      const fields = (r.fields ?? []) as {
-        name: string;
-        tableID: number;
-        columnID: number;
-        dataTypeID: number;
-      }[];
+      const fields = (r.fields ?? []) as PgField[];
       if (fields.length === 0) {
         return { returnsRows: false, fields: [], rows: [], affectedRows: r.rowCount ?? 0, insertId: null };
       }
@@ -231,22 +235,70 @@ class PostgresConnection implements Connection {
       const max = opts.maxRows ?? Infinity;
       return {
         returnsRows: true,
-        fields: fields.map((f) => {
-          const o = f.tableID ? this.origins.get(`${db}:${f.tableID}:${f.columnID}`) : undefined;
-          return {
-            name: f.name,
-            table: o?.table ?? null,
-            column: o?.column ?? null,
-            schema: o?.schema ?? null,
-            type: this.types.get(f.dataTypeID) ?? null,
-          };
-        }),
+        fields: this.mapFields(db, fields),
         rows: rows.length > max ? rows.slice(0, max) : rows,
         truncated: rows.length > max,
         affectedRows: r.command === 'SELECT' ? undefined : (r.rowCount ?? undefined),
       };
     } catch (err) {
       throw wrap(err);
+    }
+  }
+
+  private mapFields(db: string, fields: PgField[]): RowBatch['fields'] {
+    return fields.map((f) => {
+      const o = f.tableID ? this.origins.get(`${db}:${f.tableID}:${f.columnID}`) : undefined;
+      return {
+        name: f.name,
+        table: o?.table ?? null,
+        column: o?.column ?? null,
+        schema: o?.schema ?? null,
+        type: this.types.get(f.dataTypeID) ?? null,
+      };
+    });
+  }
+
+  private cursorSeq = 0;
+
+  /** Lecture par curseur (DECLARE / FETCH) dans une transaction : mémoire bornée côté client. */
+  async *iterate(sql: string, opts: IterateOptions = {}): AsyncGenerator<RowBatch> {
+    const db = opts.database ?? this.defaultDb;
+    const size = opts.batchSize ?? 1000;
+    const name = `jmd_cursor_${++this.cursorSeq}`;
+    let client: Awaited<ReturnType<typeof this.client>>;
+    try {
+      client = await this.client(db);
+      if (opts.schema && this.searchPath.get(db) !== opts.schema) {
+        await client.query(`SET search_path TO ${quoteAnsiIdent(opts.schema)}, public`);
+        this.searchPath.set(db, opts.schema);
+      }
+      await client.query('BEGIN');
+      await client.query({ text: `DECLARE ${name} NO SCROLL CURSOR FOR ${sql}`, values: opts.params });
+    } catch (err) {
+      throw wrap(err);
+    }
+    let ok = false;
+    try {
+      let fields: RowBatch['fields'] | null = null;
+      for (;;) {
+        const res = await client.query({ text: `FETCH FORWARD ${size} FROM ${name}`, rowMode: 'array' });
+        if (!fields) {
+          const meta = (res.fields ?? []) as PgField[];
+          await this.resolveFields(db, meta);
+          fields = this.mapFields(db, meta);
+        }
+        const rows = (res.rows ?? []) as unknown[][];
+        if (rows.length < size) {
+          yield { fields, rows };
+          break;
+        }
+        yield { fields, rows };
+      }
+      ok = true;
+    } catch (err) {
+      throw wrap(err);
+    } finally {
+      await client.query(ok ? `CLOSE ${name}; COMMIT` : 'ROLLBACK').catch(() => undefined);
     }
   }
 

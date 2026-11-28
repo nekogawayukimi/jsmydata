@@ -17,6 +17,8 @@ const PATHS = {
   plusBox: 'M2 2h12v12H2zm1.5 1.5v9h9v-9zM7.3 5h1.4v2.3H11v1.4H8.7V11H7.3V8.7H5V7.3h2.3z',
   minusBox: 'M2 2h12v12H2zm1.5 1.5v9h9v-9zM5 7.3h6v1.4H5z',
   doc: 'M3 1h7l3 3v11H3zm1.5 1.5v11h7V5H9V2.5z',
+  export: 'M7 1h2v7.2l2.6-2.6 1.4 1.4L8 12 3 7l1.4-1.4L7 8.2zM2 13h12v2H2z',
+  import: 'M7 12V4.8L4.4 7.4 3 6l5-5 5 5-1.4 1.4L9 4.8V12zM2 13h12v2H2z',
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -2,7 +2,7 @@
 
 Administration web de bases **MySQL / MariaDB**, **PostgreSQL** et **SQLite**, avec l'expérience utilisateur de phpMyAdmin, sur une pile 100 % JavaScript : **React** côté client, **Express** (Node.js) côté serveur. Aucun PHP requis.
 
-> État : **lots 0, 1 et 2**. Connexion (cookie, config, http, signon, serveur libre), navigation, Parcourir avec édition en ligne, Insérer / Modifier / Copier / Supprimer, Rechercher (table et base), éditeur SQL multi-instructions et console ; création et modification de bases, schémas, tables, colonnes, index, clés étrangères et vues, onglets Opérations (renommer, copier, déplacer, maintenance, vider, supprimer), avec aperçu du SQL avant exécution, pour les trois moteurs. Les autres onglets sont présents (parité d'interface) et signalent le lot qui les livrera.
+> État : **lots 0 à 3**. Connexion (cookie, config, http, signon, serveur libre), navigation, Parcourir avec édition en ligne, Insérer / Modifier / Copier / Supprimer, Rechercher (table et base), éditeur SQL multi-instructions et console ; création et modification de bases, schémas, tables, colonnes, index, clés étrangères et vues, onglets Opérations (renommer, copier, déplacer, maintenance, vider, supprimer), avec aperçu du SQL avant exécution ; import et export dans tous les formats de phpMyAdmin, pour les trois moteurs. Les autres onglets sont présents (parité d'interface) et signalent le lot qui les livrera.
 
 Sous SQLite, les modifications que `ALTER TABLE` ne permet pas (type, contrainte, clé étrangère) passent par une reconstruction de la table dans une transaction, clés étrangères vérifiées avant validation.
 
@@ -33,6 +33,19 @@ Sans fichier de configuration, JsMyData :
 JsMyData refuse de démarrer s'il doit écouter au-delà de la machine locale sans configuration explicite.
 
 Derrière un gestionnaire de processus (PM2, Uxsagi…), utilisez `npm run start:local` : le script installe les dépendances et recompile si nécessaire, puis lance le serveur (`node scripts/start-local.mjs --port 4820`).
+
+## Import et export
+
+- **Export** (serveur, base, table, ou résultat d'une requête) : SQL natif par moteur (dump MySQL au format phpMyAdmin ; PostgreSQL avec types énumérés, séquences et clés étrangères ajoutées après les données ; SQLite), CSV, CSV pour Excel, JSON, XML, YAML, LaTeX, OpenDocument tableur et texte, Word, PDF, Texy!, MediaWiki, tableau PHP, tableau JavaScript, CodeGen (TypeScript, Prisma, Sequelize). Méthode rapide ou personnalisée, modèle de nom de fichier, jeu de caractères, compression gzip ou zip, un fichier par table, affichage en texte ou enregistrement sur le serveur (`SaveDir`).
+- **Import** : SQL, CSV, OpenDocument tableur, XML, MediaWiki ; fichiers gzip, bzip2 ou zip détectés automatiquement ; fichiers du dossier serveur (`UploadDir`). Au niveau base, CSV, ODS, XML et MediaWiki créent les tables avec détection des types.
+- Les deux sens fonctionnent en flux : l'export lit les tables par lots et compresse au fil de l'eau ; l'import découpe le script pendant la lecture. Une tâche d'import affiche sa progression en temps réel, peut être annulée et, en cas d'erreur, indique la requête fautive et sa position pour reprendre (« ignorer les N premières requêtes »).
+
+| Directive         | Rôle                                                     |
+| ----------------- | -------------------------------------------------------- |
+| `SaveDir`         | Dossier où l'export peut enregistrer ses fichiers        |
+| `UploadDir`       | Dossier dont l'import peut lire les fichiers             |
+| `UploadMaxSizeMb` | Taille maximale d'un fichier téléversé (2048 par défaut) |
+| `TempDir`         | Dossier des fichiers téléversés en cours d'import        |
 
 ## Configuration
 
@@ -96,11 +109,12 @@ Chaque moteur implémente l'interface `Dialect` de `packages/sql` (connexion, in
 | 0. Socle              | Monorepo, CI, couche dialecte, connexion, sessions, navigation, thème clair/sombre, configuration prête à l'emploi, i18n | **fait**     |
 | 1. Données            | Parcourir, édition en ligne, Insérer, Rechercher, éditeur SQL, console                                                   | **fait**     |
 | 2. Structure          | Création / modification de bases, tables, colonnes, index, clés, vues                                                    | **fait** (1) |
-| 3. Import / export    | Tous les formats, dumps natifs, export Tableau PHP et Tableau JS                                                         | à venir      |
+| 3. Import / export    | Tous les formats, dumps natifs, export Tableau PHP et Tableau JS                                                         | **fait** (2) |
 | 4. Administration     | Comptes, privilèges, état, variables, réplication, processus                                                             | à venir      |
 | 5. Fonctions avancées | Stockage de configuration, concepteur, suivi, colonnes centrales, 2FA…                                                   | à venir      |
 
 (1) Restent du périmètre phpMyAdmin pour la structure : partitions, statistiques de base, séquences PostgreSQL, normalisation, « Proposer une structure », vérification de l'intégrité référentielle, colonnes centrales (lot 5).
+(2) Restent : modèles d'export (stockage de configuration, lot 5), import ESRI Shapefile et CSV par LOAD DATA, export PDF limité aux caractères latins.
 
 ## Licence
 
