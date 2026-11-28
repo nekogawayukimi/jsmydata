@@ -132,7 +132,8 @@ describe.skipIf(!url)('dialecte MySQL / MariaDB', () => {
         refTable: 'label',
         refColumns: ['id'],
         onDelete: 'CASCADE',
-        onUpdate: 'NO ACTION',
+        // Par défaut : NO ACTION pour MySQL, RESTRICT pour MariaDB (équivalents sous InnoDB).
+        onUpdate: expect.stringMatching(/^(NO ACTION|RESTRICT)$/),
       },
     ]);
     expect(await conn.tableDetail(db, 'disque')).toMatchObject({
