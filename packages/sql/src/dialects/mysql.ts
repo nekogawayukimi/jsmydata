@@ -19,7 +19,9 @@ import {
   type Dialect,
   type ExecOptions,
   type ExecResult,
+  type IterateOptions,
   type QueryResult,
+  type RowBatch,
 } from '../types.js';
 
 const SYSTEM_DATABASES = new Set(['information_schema', 'mysql', 'performance_schema', 'sys']);
@@ -82,6 +84,14 @@ export function groupKeys(rows: { idx: string; col: string; nullable: boolean }[
   return [...keys.values()].filter((k) => !k.nullable).map((k) => k.cols);
 }
 type MysqlConn = Awaited<ReturnType<Mysql2['createConnection']>>;
+
+/** Connexion « callback » sous-jacente de mysql2/promise (requêtes en flux). */
+interface CoreConnection {
+  query(opts: { sql: string; values?: unknown[]; rowsAsArray: boolean }): {
+    on(event: 'fields', cb: (fields: MysqlField[]) => void): unknown;
+    stream(opts: { highWaterMark: number }): AsyncIterable<unknown>;
+  };
+}
 
 /** Valeur par défaut MariaDB ('abc', NULL, current_timestamp()) → affichage façon phpMyAdmin. */
 function displayDefault(sql: string): string | null {
@@ -421,6 +431,41 @@ class MysqlConnection implements Connection {
     } catch (err) {
       throw wrap(err);
     }
+  }
+
+  async *iterate(sql: string, opts: IterateOptions = {}): AsyncGenerator<RowBatch> {
+    const size = opts.batchSize ?? 1000;
+    try {
+      if (opts.database) await this.use(opts.database);
+    } catch (err) {
+      throw wrap(err);
+    }
+    // API événementielle de mysql2 : le flux de lignes respecte la contre-pression.
+    const core = (this.conn as unknown as { connection: CoreConnection }).connection;
+    const query = core.query({ sql, values: opts.params, rowsAsArray: true });
+    let fields: RowBatch['fields'] = [];
+    query.on('fields', (meta: MysqlField[]) => {
+      fields = meta.map((f) => ({
+        name: f.name,
+        table: f.orgTable || null,
+        column: f.orgName || null,
+        schema: f.db || null,
+        type: typeName(f.columnType ?? f.type),
+      }));
+    });
+    let rows: unknown[][] = [];
+    try {
+      for await (const row of query.stream({ highWaterMark: size })) {
+        rows.push(row as unknown[]);
+        if (rows.length >= size) {
+          yield { fields, rows };
+          rows = [];
+        }
+      }
+    } catch (err) {
+      throw wrap(err);
+    }
+    yield { fields, rows };
   }
 
   async uniqueKeys(database: string, table: string): Promise<string[][]> {

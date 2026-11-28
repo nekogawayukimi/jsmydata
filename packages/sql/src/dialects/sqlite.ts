@@ -18,6 +18,8 @@ import {
   type Dialect,
   type ExecOptions,
   type ExecResult,
+  type IterateOptions,
+  type RowBatch,
   type QueryResult,
 } from '../types.js';
 
@@ -254,6 +256,37 @@ class SqliteConnection implements Connection {
   }
 
   async forget(): Promise<void> {}
+
+  async *iterate(sql: string, opts: IterateOptions = {}): AsyncGenerator<RowBatch> {
+    const size = opts.batchSize ?? 1000;
+    let stmt: ReturnType<typeof this.db.prepare>;
+    try {
+      stmt = this.db.prepare(sql);
+      stmt.safeIntegers(true);
+    } catch (err) {
+      throw wrap(err);
+    }
+    const fields = stmt.columns().map((c) => ({
+      name: c.name,
+      table: c.table ?? null,
+      column: c.column ?? null,
+      schema: c.database ?? null,
+      type: c.type ?? null,
+    }));
+    let rows: unknown[][] = [];
+    try {
+      for (const row of stmt.raw(true).iterate(...(opts.params ?? [])) as Iterable<unknown[]>) {
+        rows.push(row);
+        if (rows.length >= size) {
+          yield { fields, rows };
+          rows = [];
+        }
+      }
+    } catch (err) {
+      throw wrap(err);
+    }
+    yield { fields, rows };
+  }
 
   async execute(sql: string, opts: ExecOptions = {}): Promise<ExecResult> {
     try {

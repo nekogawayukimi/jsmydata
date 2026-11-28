@@ -501,6 +501,20 @@ export function ResultBanner(props: {
             [{t('view.create')}]
           </button>
         ) : null}
+        {result.returnsRows && props.db ? (
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              const base = paths.database(props.srv, props.db!, 'export', props.schema);
+              navigate(
+                `${base}${base.includes('?') ? '&' : '?'}sql=${encodeURIComponent(result.sql.replace(/\nLIMIT \d+( OFFSET \d+)?$/, ''))}`,
+              );
+            }}
+          >
+            [{t('xport.go')}]
+          </button>
+        ) : null}
         {props.onRefresh ? (
           <button type="button" className="link-button" onClick={props.onRefresh}>
             [{t('result.refresh')}]

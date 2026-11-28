@@ -30,6 +30,10 @@ import {
   type ServerInfo,
   type ServersResponse,
   type TableInfo,
+  type ExportRequest,
+  type ExportStart,
+  type ImportOptions,
+  type JobStatus,
 } from '@jsmydata/shared';
 
 export class ApiError extends Error {
@@ -340,3 +344,108 @@ export const ddl = {
 };
 
 export type { ColumnInfo };
+
+// ------------------------------------------------------------------ Import / export (lot 3)
+
+export interface TransferInfo {
+  saveDir: boolean;
+  uploadDir: boolean;
+  uploadFiles: string[];
+  maxUploadMb: number;
+}
+
+export type ExportResult =
+  | { kind: 'download'; start: ExportStart }
+  | { kind: 'text'; text: string; filename: string }
+  | { kind: 'server'; path: string; bytes: number };
+
+export const transfer = {
+  info: (srv: string) => call<TransferInfo>(`/srv/${enc(srv)}/transfer/info`),
+  export: async (srv: string, body: ExportRequest & { lang?: string }): Promise<ExportResult> => {
+    const r = await call<ExportStart & { text?: string; path?: string; bytes?: number }>(
+      `/srv/${enc(srv)}/export`,
+      {
+        method: 'POST',
+        body,
+      },
+    );
+    if (typeof r.text === 'string') return { kind: 'text', text: r.text, filename: r.filename };
+    if (typeof r.path === 'string') return { kind: 'server', path: r.path, bytes: r.bytes ?? 0 };
+    return { kind: 'download', start: r };
+  },
+  /** Fichier du dossier serveur (UploadDir). */
+  importServerFile: (srv: string, opts: ImportOptions) =>
+    call<JobStatus>(`/srv/${enc(srv)}/import`, { method: 'POST', body: opts }),
+  /**
+   * Téléversement avec progression (XMLHttpRequest : fetch ne donne pas l'avancement de l'envoi).
+   * Renvoie la tâche d'import créée.
+   */
+  upload: (
+    srv: string,
+    opts: ImportOptions,
+    file: File,
+    onProgress: (sent: number, total: number) => void,
+    signal?: AbortSignal,
+  ) =>
+    new Promise<JobStatus>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API_PREFIX}/srv/${enc(srv)}/import`);
+      xhr.setRequestHeader(CSRF_HEADER, csrfToken);
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.upload.onprogress = (e) => onProgress(e.loaded, e.total || file.size);
+      xhr.onload = () => {
+        let data: unknown;
+        try {
+          data = JSON.parse(xhr.responseText);
+        } catch {
+          data = { code: `HTTP_${xhr.status}`, message: xhr.statusText };
+        }
+        if (xhr.status >= 200 && xhr.status < 300) resolve(data as JobStatus);
+        else reject(new ApiError(xhr.status, data as ApiErrorBody));
+      };
+      xhr.onerror = () =>
+        reject(new ApiError(0, { code: 'NETWORK', message: 'Erreur réseau pendant le téléversement.' }));
+      xhr.onabort = () => reject(new ApiError(0, { code: 'ABORTED', message: 'Téléversement annulé.' }));
+      signal?.addEventListener('abort', () => xhr.abort());
+      const form = new FormData();
+      form.append('options', JSON.stringify(opts));
+      form.append('file', file, file.name);
+      xhr.send(form);
+    }),
+  job: (srv: string, id: string) => call<JobStatus>(`/srv/${enc(srv)}/jobs/${enc(id)}`),
+  cancel: (srv: string, id: string) =>
+    call<JobStatus>(`/srv/${enc(srv)}/jobs/${enc(id)}`, { method: 'DELETE' }),
+  /** Progression en temps réel (SSE) ; renvoie la fonction de fermeture. */
+  watch: (srv: string, id: string, onStatus: (s: JobStatus) => void): (() => void) => {
+    let closed = false;
+    let finished = false;
+    const es = new EventSource(`${API_PREFIX}/srv/${enc(srv)}/jobs/${enc(id)}/events`, {
+      withCredentials: true,
+    });
+    es.onmessage = (e) => {
+      const s = JSON.parse(e.data as string) as JobStatus;
+      onStatus(s);
+      if (s.state !== 'running') {
+        finished = true;
+        es.close();
+      }
+    };
+    es.onerror = () => {
+      es.close();
+      if (finished) return;
+      // Flux coupé (proxy, veille) : on interroge l'état jusqu'à la fin de la tâche.
+      const poll = async () => {
+        if (closed) return;
+        const s = await transfer.job(srv, id).catch(() => null);
+        if (!s || closed) return;
+        onStatus(s);
+        if (s.state === 'running') setTimeout(() => void poll(), 1000);
+      };
+      void poll();
+    };
+    return () => {
+      closed = true;
+      es.close();
+    };
+  },
+};

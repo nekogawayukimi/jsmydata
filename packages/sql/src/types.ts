@@ -47,6 +47,19 @@ export interface ExecOptions {
   maxRows?: number;
 }
 
+export interface IterateOptions {
+  params?: unknown[];
+  database?: string;
+  schema?: string;
+  /** Lignes par lot (1000 par défaut). */
+  batchSize?: number;
+}
+
+export interface RowBatch {
+  fields: FieldMeta[];
+  rows: unknown[][];
+}
+
 /** Résultat brut d'une instruction : lignes sous forme de tableaux (les noms de colonnes peuvent se répéter). */
 export interface ExecResult {
   returnsRows: boolean;
@@ -64,6 +77,11 @@ export interface Connection {
   query(sql: string, params?: unknown[], database?: string): Promise<QueryResult>;
   /** Exécute une instruction saisie par l'utilisateur, avec l'origine de chaque colonne. */
   execute(sql: string, opts?: ExecOptions): Promise<ExecResult>;
+  /**
+   * Lit le résultat d'une requête par lots, sans le charger entièrement en mémoire
+   * (export). Le premier lot porte les champs ; un résultat vide produit un lot sans lignes.
+   */
+  iterate(sql: string, opts?: IterateOptions): AsyncGenerator<RowBatch>;
   /** Clés uniques de la table, clé primaire en premier. */
   uniqueKeys(database: string, table: string, schema?: string): Promise<string[][]>;
   /** Identifiant de la session côté SGBD (pour annuler une requête), pour la base indiquée. */

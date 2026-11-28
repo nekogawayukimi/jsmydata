@@ -78,8 +78,28 @@ function isWordChar(c: string | undefined): boolean {
  * BEGIN … END des déclencheurs SQLite.
  */
 export function splitStatements(sql: string, dialect: SqlDialect): Statement[] {
+  return scan(sql, dialect, ';', true).statements;
+}
+
+function onlyComments(text: string): boolean {
+  return (
+    text
+      .replace(/\/\*(?!!)[\s\S]*?\*\//g, '')
+      .replace(/(^|\n)\s*(--|#)[^\n]*/g, '$1')
+      .trim() === ''
+  );
+}
+
+interface ScanResult {
+  statements: Statement[];
+  /** Début du texte non terminé (fin de tampon). */
+  rest: number;
+  delimiter: string;
+}
+
+function scan(sql: string, dialect: SqlDialect, initialDelimiter: string, final: boolean): ScanResult {
   const out: Statement[] = [];
-  let delimiter = ';';
+  let delimiter = initialDelimiter;
   let start = 0;
   let i = 0;
   let blockDepth = 0; // SQLite : CREATE TRIGGER … BEGIN … END;
@@ -101,8 +121,11 @@ export function splitStatements(sql: string, dialect: SqlDialect): Statement[] {
       /^\s*delimiter\s/i.test(sql.slice(i, i + 20))
     ) {
       const lineEnd = sql.indexOf('\n', i);
+      // Tampon partiel : la ligne DELIMITER n'est peut-être pas complète.
+      if (lineEnd === -1 && !final) break;
       const line = sql.slice(i, lineEnd === -1 ? sql.length : lineEnd).trim();
-      if (sql.slice(start, i).trim() === '') {
+      // Seuls des blancs ou des commentaires depuis la fin de l'instruction précédente.
+      if (onlyComments(sql.slice(start, i))) {
         const d = line.split(/\s+/)[1];
         if (d) delimiter = d;
         i = lineEnd === -1 ? sql.length : lineEnd + 1;
@@ -131,8 +154,49 @@ export function splitStatements(sql: string, dialect: SqlDialect): Statement[] {
     }
     i++;
   }
-  push(sql.length, sql.length);
-  return out;
+  if (final) push(sql.length, sql.length);
+  return { statements: out, rest: start, delimiter };
+}
+
+/**
+ * Découpage au fil de l'eau d'un script de taille quelconque (import) : le texte arrive par
+ * morceaux, les instructions complètes sont rendues dès qu'elles sont terminées.
+ */
+export class StatementStream {
+  private buffer = '';
+  private delimiter = ';';
+  private scanned = 0;
+  /** Position (en caractères) du début du tampon dans le script complet. */
+  private offset = 0;
+
+  /** `minScan` : taille de tampon à partir de laquelle on analyse (réduite dans les tests). */
+  constructor(
+    private readonly dialect: SqlDialect,
+    private readonly minScan = 65536,
+  ) {}
+
+  /** Ajoute du texte ; renvoie les instructions terminées. */
+  push(text: string): Statement[] {
+    this.buffer += text;
+    // Évite de réanalyser sans cesse une longue instruction en cours (INSERT de plusieurs Mo).
+    if (this.buffer.length < Math.max(this.minScan, this.scanned * 2)) return [];
+    return this.run(false);
+  }
+
+  /** Fin du script : renvoie les dernières instructions. */
+  end(): Statement[] {
+    return this.run(true);
+  }
+
+  private run(final: boolean): Statement[] {
+    const r = scan(this.buffer, this.dialect, this.delimiter, final);
+    const out = r.statements.map((s) => ({ sql: s.sql, start: s.start + this.offset }));
+    this.delimiter = r.delimiter;
+    this.offset += r.rest;
+    this.buffer = this.buffer.slice(r.rest);
+    this.scanned = this.buffer.length;
+    return out;
+  }
 }
 
 /** Mots-clés de premier niveau (hors chaînes, commentaires et parenthèses), en majuscules. */
