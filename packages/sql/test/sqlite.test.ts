@@ -98,4 +98,48 @@ describe('dialecte SQLite', () => {
     expect(await conn.uniqueKeys('main', 'k')).toEqual([['a', 'b'], ['b']]);
     expect(await conn.uniqueKeys('main', 'artist')).toEqual([['id']]);
   });
+
+  it('introspection de structure : index, clés étrangères, détail, CREATE', async () => {
+    await conn.query('CREATE TABLE cat (id INTEGER PRIMARY KEY AUTOINCREMENT, nom TEXT NOT NULL UNIQUE)');
+    await conn.query(
+      "CREATE TABLE art (id INTEGER PRIMARY KEY, cat_id INTEGER REFERENCES cat(id) ON DELETE CASCADE, ref TEXT DEFAULT 'x', prix REAL DEFAULT (1 + 1))",
+    );
+    await conn.query('CREATE INDEX art_ref ON art (ref, prix)');
+    const cols = await conn.listColumns('main', 'cat');
+    expect(cols[0]).toMatchObject({ name: 'id', autoIncrement: true, nullable: false });
+    const art = await conn.listColumns('main', 'art');
+    // SQLite rend l'expression sans ses parenthèses : elles sont remises à l'écriture.
+    expect(art.map((c) => c.defaultSql)).toEqual([null, null, "'x'", '1 + 1']);
+    const idx = await conn.listIndexes('main', 'cat');
+    expect(idx.map((i) => [i.name, i.kind, i.columns.map((c) => c.name), i.constraint])).toEqual([
+      ['PRIMARY', 'PRIMARY', ['id'], true],
+      ['sqlite_autoindex_cat_1', 'UNIQUE', ['nom'], true],
+    ]);
+    expect((await conn.listIndexes('main', 'art')).find((i) => i.name === 'art_ref')).toMatchObject({
+      kind: 'INDEX',
+      constraint: false,
+    });
+    expect(await conn.listForeignKeys('main', 'art')).toEqual([
+      {
+        name: 'fk_0',
+        columns: ['cat_id'],
+        refTable: 'cat',
+        refColumns: ['id'],
+        onDelete: 'CASCADE',
+        onUpdate: 'NO ACTION',
+      },
+    ]);
+    expect(await conn.tableDetail('main', 'cat')).toMatchObject({
+      kind: 'table',
+      rows: 0,
+      withoutRowid: false,
+    });
+    expect(await conn.tableDetail('main', 'v_artist')).toMatchObject({
+      kind: 'view',
+      viewDefinition: 'SELECT name FROM artist',
+    });
+    const create = await conn.showCreate('main', 'art');
+    expect(create).toContain('CREATE TABLE art');
+    expect(create).toContain('CREATE INDEX art_ref ON art (ref, prix);');
+  });
 });

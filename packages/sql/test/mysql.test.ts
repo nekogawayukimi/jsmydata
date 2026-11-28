@@ -98,4 +98,46 @@ describe.skipIf(!url)('dialecte MySQL / MariaDB', () => {
     expect(Date.now() - t0).toBeLessThan(5000);
     expect(JSON.stringify(res)).toMatch(/1317|\[\["?1"?\]\]/);
   });
+
+  it('introspection de structure : valeurs par défaut (MySQL et MariaDB), index, clés étrangères', async () => {
+    await conn.query(
+      `CREATE TABLE ${db}.label (id INT PRIMARY KEY, nom VARCHAR(50) NOT NULL, UNIQUE KEY nom_u (nom(20)))`,
+    );
+    await conn.query(
+      `CREATE TABLE ${db}.disque (id INT AUTO_INCREMENT PRIMARY KEY, label_id INT, titre VARCHAR(80) NOT NULL DEFAULT 'l''été',
+         note INT NULL, maj TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+         ttc DECIMAL(8,2) AS (note * 1.2) VIRTUAL,
+         CONSTRAINT fk_label FOREIGN KEY (label_id) REFERENCES ${db}.label (id) ON DELETE CASCADE) ENGINE=InnoDB COMMENT='Disques'`,
+    );
+    const cols = await conn.listColumns(db, 'disque');
+    expect(cols[0]).toMatchObject({ autoIncrement: true });
+    expect(cols[2]).toMatchObject({ defaultSql: "'l\\'été'" });
+    expect(['NULL', null]).toContain(cols[3]!.defaultSql);
+    expect(cols[4]).toMatchObject({ onUpdateCurrentTimestamp: true });
+    expect(cols[4]!.defaultSql?.toLowerCase()).toMatch(/^current_timestamp/);
+    expect(cols[5]!.generated?.stored).toBe(false);
+    const idx = await conn.listIndexes(db, 'label');
+    expect(idx.map((i) => [i.name, i.kind, i.columns])).toEqual([
+      ['PRIMARY', 'PRIMARY', [{ name: 'id', length: null }]],
+      ['nom_u', 'UNIQUE', [{ name: 'nom', length: 20 }]],
+    ]);
+    expect(await conn.listForeignKeys(db, 'disque')).toEqual([
+      {
+        name: 'fk_label',
+        columns: ['label_id'],
+        refDb: db,
+        refTable: 'label',
+        refColumns: ['id'],
+        onDelete: 'CASCADE',
+        onUpdate: 'NO ACTION',
+      },
+    ]);
+    expect(await conn.tableDetail(db, 'disque')).toMatchObject({
+      engine: 'InnoDB',
+      comment: 'Disques',
+      kind: 'table',
+    });
+    expect(await conn.showCreate(db, 'disque')).toMatch(/^CREATE TABLE `disque`/);
+    expect((await conn.listCollations()).some((c) => c.collation === 'utf8mb4_unicode_ci')).toBe(true);
+  });
 });

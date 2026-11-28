@@ -19,3 +19,4 @@ export function getDialect(engine: Engine): Dialect {
   if (!d) throw new Error(`Moteur inconnu : ${String(engine)}`);
   return d;
 }
+export * from './ddl.js';

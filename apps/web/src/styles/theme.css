@@ -906,3 +906,75 @@ table.data.compact td {
   padding: 1px 6px;
   font-size: 12px;
 }
+
+/* ---------- Lot 2 : structure ---------- */
+.row-actions {
+  min-width: 14em;
+}
+.row-actions a,
+.row-actions .link-button {
+  display: inline-block;
+  white-space: nowrap;
+  margin-right: 8px;
+}
+.struct-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-bottom: 12px;
+}
+.columns-editor td {
+  vertical-align: top;
+  white-space: nowrap;
+}
+.columns-editor td input:not([type='checkbox']) + input,
+.columns-editor td select + input {
+  display: block;
+  margin-top: 3px;
+}
+.columns-editor td.center,
+td.center {
+  text-align: center;
+}
+.move-list {
+  margin: 0;
+  padding-left: 24px;
+}
+.move-list li {
+  padding: 2px 0;
+}
+.move-list button {
+  padding: 0 6px;
+  margin-right: 2px;
+}
+.operations .panel h2 {
+  font-size: 1.1em;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.op-links {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+}
+.op-links li {
+  padding: 2px 0;
+}
+.danger-zone {
+  border-color: var(--error-border);
+}
+.sql-textarea {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.struct-info {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.struct-info caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 4px 0;
+}

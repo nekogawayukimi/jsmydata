@@ -97,7 +97,7 @@ export const DATABASE_TABS: TabDef<DatabaseTab>[] = [
   { key: 'query', label: 'query', lot: 5 },
   { key: 'export', label: 'export', lot: 3 },
   { key: 'import', label: 'import', lot: 3 },
-  { key: 'operations', label: 'operations', lot: 2 },
+  { key: 'operations', label: 'operations', lot: 0 },
   { key: 'privileges', label: 'privileges', lot: 4, requires: 'users' },
   { key: 'routines', label: 'routines', lot: 5, requires: 'routines' },
   { key: 'events', label: 'events', lot: 5, requires: 'events' },
@@ -116,7 +116,7 @@ export const TABLE_TABS: TabDef<TableTab>[] = [
   { key: 'export', label: 'export', lot: 3 },
   { key: 'import', label: 'import', lot: 3 },
   { key: 'privileges', label: 'privileges', lot: 4, requires: 'users' },
-  { key: 'operations', label: 'operations', lot: 2 },
+  { key: 'operations', label: 'operations', lot: 0 },
   { key: 'tracking', label: 'tracking', lot: 5 },
   { key: 'triggers', label: 'triggers', lot: 5, requires: 'triggers' },
 ];

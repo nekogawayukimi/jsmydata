@@ -2,7 +2,9 @@
 
 Administration web de bases **MySQL / MariaDB**, **PostgreSQL** et **SQLite**, avec l'expérience utilisateur de phpMyAdmin, sur une pile 100 % JavaScript : **React** côté client, **Express** (Node.js) côté serveur. Aucun PHP requis.
 
-> État : **lots 0 et 1**. Connexion (cookie, config, http, signon, serveur libre), navigation, structures, Parcourir avec édition en ligne, Insérer / Modifier / Copier / Supprimer, Rechercher (table et base), éditeur SQL multi-instructions et console, pour les trois moteurs. Les autres onglets sont présents (parité d'interface) et signalent le lot qui les livrera.
+> État : **lots 0, 1 et 2**. Connexion (cookie, config, http, signon, serveur libre), navigation, Parcourir avec édition en ligne, Insérer / Modifier / Copier / Supprimer, Rechercher (table et base), éditeur SQL multi-instructions et console ; création et modification de bases, schémas, tables, colonnes, index, clés étrangères et vues, onglets Opérations (renommer, copier, déplacer, maintenance, vider, supprimer), avec aperçu du SQL avant exécution, pour les trois moteurs. Les autres onglets sont présents (parité d'interface) et signalent le lot qui les livrera.
+
+Sous SQLite, les modifications que `ALTER TABLE` ne permet pas (type, contrainte, clé étrangère) passent par une reconstruction de la table dans une transaction, clés étrangères vérifiées avant validation.
 
 ## Démarrage rapide (sans configuration)
 
@@ -91,12 +93,14 @@ Chaque moteur implémente l'interface `Dialect` de `packages/sql` (connexion, in
 
 | Lot                   | Contenu                                                                                                                  | État         |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------ |
-| 0. Socle              | Monorepo, CI, couche dialecte, connexion, sessions, navigation, thème clair/sombre, configuration prête à l'emploi, i18n | **en cours** |
-| 1. Données            | Parcourir, édition en ligne, Insérer, Rechercher, éditeur SQL, console                                                   | à venir      |
-| 2. Structure          | Création / modification de bases, tables, colonnes, index, clés, vues                                                    | à venir      |
+| 0. Socle              | Monorepo, CI, couche dialecte, connexion, sessions, navigation, thème clair/sombre, configuration prête à l'emploi, i18n | **fait**     |
+| 1. Données            | Parcourir, édition en ligne, Insérer, Rechercher, éditeur SQL, console                                                   | **fait**     |
+| 2. Structure          | Création / modification de bases, tables, colonnes, index, clés, vues                                                    | **fait** (1) |
 | 3. Import / export    | Tous les formats, dumps natifs, export Tableau PHP et Tableau JS                                                         | à venir      |
 | 4. Administration     | Comptes, privilèges, état, variables, réplication, processus                                                             | à venir      |
 | 5. Fonctions avancées | Stockage de configuration, concepteur, suivi, colonnes centrales, 2FA…                                                   | à venir      |
+
+(1) Restent du périmètre phpMyAdmin pour la structure : partitions, statistiques de base, séquences PostgreSQL, normalisation, « Proposer une structure », vérification de l'intégrité référentielle, colonnes centrales (lot 5).
 
 ## Licence
 

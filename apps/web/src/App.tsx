@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { createBrowserRouter, Navigate, RouterProvider, useParams } from 'react-router';
 import { Layout } from './components/Layout';
 import { Browse } from './pages/Browse';
+import { CreateTable, TableColumns } from './pages/ColumnsForm';
+import { CreateView, DatabaseOperations, TableOperations } from './pages/Operations';
 import { DatabaseStructure } from './pages/DatabaseStructure';
 import { DbSearch } from './pages/DbSearch';
 import { Insert } from './pages/Insert';
@@ -46,6 +48,9 @@ const router = createBrowserRouter([
           />
         ),
       },
+      { path: 'server/:srv/db/:db/create-table', element: <CreateTable /> },
+      { path: 'server/:srv/db/:db/create-view', element: <CreateView /> },
+      { path: 'server/:srv/db/:db/table/:table/columns', element: <TableColumns /> },
       {
         path: 'server/:srv/db/:db/:tab',
         element: (
@@ -55,6 +60,7 @@ const router = createBrowserRouter([
               structure: () => <DatabaseStructure />,
               sql: () => <SqlPage />,
               search: () => <DbSearch />,
+              operations: () => <DatabaseOperations />,
             }}
           />
         ),
@@ -70,6 +76,7 @@ const router = createBrowserRouter([
               sql: () => <SqlPage />,
               search: () => <TableSearch />,
               insert: () => <Insert />,
+              operations: () => <TableOperations />,
             }}
           />
         ),

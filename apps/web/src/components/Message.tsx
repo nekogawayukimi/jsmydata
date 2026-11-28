@@ -26,6 +26,7 @@ export function ErrorMessage({ error }: { error: unknown }) {
           </span>
         ) : null}
         <div>{error.message}</div>
+        {error.body.sql ? <pre className="sql-box">{error.body.sql}</pre> : null}
         {error.body.code === 'DB_UNREACHABLE' ? (
           <div className="help">{t('login.unreachableHelp')}</div>
         ) : null}

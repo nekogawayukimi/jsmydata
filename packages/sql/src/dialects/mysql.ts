@@ -1,4 +1,16 @@
-import type { ColumnInfo, DatabaseInfo, SchemaInfo, TableInfo } from '@jsmydata/shared';
+import {
+  parseDefaultSql,
+  type CollationInfo,
+  type ColumnInfo,
+  type DatabaseInfo,
+  type FkAction,
+  type ForeignKeyInfo,
+  type IndexInfo,
+  type IndexKind,
+  type SchemaInfo,
+  type TableDetail,
+  type TableInfo,
+} from '@jsmydata/shared';
 import { quoteMysqlIdent, quoteMysqlLiteral } from '../quote.js';
 import {
   DialectError,
@@ -70,6 +82,14 @@ export function groupKeys(rows: { idx: string; col: string; nullable: boolean }[
   return [...keys.values()].filter((k) => !k.nullable).map((k) => k.cols);
 }
 type MysqlConn = Awaited<ReturnType<Mysql2['createConnection']>>;
+
+/** Valeur par défaut MariaDB ('abc', NULL, current_timestamp()) → affichage façon phpMyAdmin. */
+function displayDefault(sql: string): string | null {
+  const d = parseDefaultSql(sql);
+  if (d.kind === 'null') return 'NULL';
+  if (d.kind === 'current_timestamp') return 'current_timestamp()';
+  return d.value ?? sql;
+}
 
 function toNumber(v: unknown): number | null {
   if (v === null || v === undefined) return null;
@@ -169,24 +189,185 @@ class MysqlConnection implements Connection {
     });
   }
 
+  private maria: boolean | undefined;
+
+  /** MariaDB renvoie COLUMN_DEFAULT sous forme d'expression SQL ; MySQL, sous forme de valeur brute. */
+  private async isMaria(): Promise<boolean> {
+    if (this.maria === undefined) this.maria = (await this.serverVersion()).product === 'MariaDB';
+    return this.maria;
+  }
+
   async listColumns(database: string, table: string): Promise<ColumnInfo[]> {
     const { rows } = await this.query(
       `SELECT ORDINAL_POSITION AS position, COLUMN_NAME AS name, COLUMN_TYPE AS type, IS_NULLABLE AS nullable,
-              COLUMN_DEFAULT AS def, COLLATION_NAME AS collation, COLUMN_KEY AS ckey, EXTRA AS extra, COLUMN_COMMENT AS comment
+              COLUMN_DEFAULT AS def, COLLATION_NAME AS collation, COLUMN_KEY AS ckey, EXTRA AS extra, COLUMN_COMMENT AS comment,
+              GENERATION_EXPRESSION AS gen
          FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION`,
       [database, table],
     );
-    return rows.map((r) => ({
-      position: Number(r.position),
+    const maria = await this.isMaria();
+    return rows.map((r) => {
+      const extra = r.extra ? String(r.extra) : '';
+      const raw = r.def === null || r.def === undefined ? null : String(r.def);
+      const gen = r.gen ? String(r.gen) : '';
+      const generated = gen ? { expression: gen, stored: /stored/i.test(extra) } : null;
+      // MySQL : valeur brute (ou expression si DEFAULT_GENERATED) ; MariaDB : déjà une expression SQL.
+      let defaultSql: string | null = null;
+      if (raw !== null && !generated) {
+        if (maria) defaultSql = raw;
+        else if (/DEFAULT_GENERATED/i.test(extra) || /^current_timestamp/i.test(raw)) defaultSql = raw;
+        else defaultSql = quoteMysqlLiteral(raw);
+      }
+      const shown = maria && raw !== null ? displayDefault(raw) : raw;
+      return {
+        position: Number(r.position),
+        name: String(r.name),
+        type: String(r.type),
+        nullable: String(r.nullable) === 'YES',
+        default: shown,
+        collation: r.collation ? String(r.collation) : null,
+        primaryKey: String(r.ckey) === 'PRI',
+        extra: extra || null,
+        comment: r.comment ? String(r.comment) : null,
+        defaultSql,
+        autoIncrement: /auto_increment/i.test(extra),
+        generated,
+        onUpdateCurrentTimestamp: /on update current_timestamp/i.test(extra),
+      } satisfies ColumnInfo;
+    });
+  }
+
+  async listIndexes(database: string, table: string): Promise<IndexInfo[]> {
+    const { rows } = await this.query(
+      `SELECT INDEX_NAME AS idx, NON_UNIQUE AS nu, COLUMN_NAME AS col, SUB_PART AS sub, INDEX_TYPE AS type,
+              CARDINALITY AS card, INDEX_COMMENT AS comment
+         FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
+        ORDER BY INDEX_NAME = 'PRIMARY' DESC, INDEX_NAME, SEQ_IN_INDEX`,
+      [database, table],
+    );
+    const map = new Map<string, IndexInfo>();
+    for (const r of rows) {
+      const name = String(r.idx);
+      let idx = map.get(name);
+      if (!idx) {
+        const type = String(r.type ?? '').toUpperCase();
+        const kind: IndexKind =
+          name === 'PRIMARY'
+            ? 'PRIMARY'
+            : type === 'FULLTEXT'
+              ? 'FULLTEXT'
+              : type === 'SPATIAL'
+                ? 'SPATIAL'
+                : Number(r.nu) === 0
+                  ? 'UNIQUE'
+                  : 'INDEX';
+        idx = {
+          name,
+          kind,
+          columns: [],
+          method: ['BTREE', 'HASH'].includes(type) ? type : null,
+          cardinality: null,
+          comment: r.comment ? String(r.comment) : null,
+        };
+        map.set(name, idx);
+      }
+      idx.columns.push({
+        name: String(r.col ?? ''),
+        length: r.sub === null || r.sub === undefined ? null : Number(r.sub),
+      });
+      if (r.card !== null && r.card !== undefined) idx.cardinality = Number(r.card);
+    }
+    return [...map.values()];
+  }
+
+  async listForeignKeys(database: string, table: string): Promise<ForeignKeyInfo[]> {
+    const { rows } = await this.query(
+      `SELECT k.CONSTRAINT_NAME AS name, k.COLUMN_NAME AS col, k.REFERENCED_TABLE_SCHEMA AS rdb, k.REFERENCED_TABLE_NAME AS rtable,
+              k.REFERENCED_COLUMN_NAME AS rcol, c.UPDATE_RULE AS upd, c.DELETE_RULE AS del
+         FROM information_schema.KEY_COLUMN_USAGE k
+         JOIN information_schema.REFERENTIAL_CONSTRAINTS c
+           ON c.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME = k.CONSTRAINT_NAME AND c.TABLE_NAME = k.TABLE_NAME
+        WHERE k.TABLE_SCHEMA = ? AND k.TABLE_NAME = ? AND k.REFERENCED_TABLE_NAME IS NOT NULL
+        ORDER BY k.CONSTRAINT_NAME, k.ORDINAL_POSITION`,
+      [database, table],
+    );
+    const map = new Map<string, ForeignKeyInfo>();
+    for (const r of rows) {
+      const name = String(r.name);
+      let fk = map.get(name);
+      if (!fk) {
+        fk = {
+          name,
+          columns: [],
+          refDb: String(r.rdb),
+          refTable: String(r.rtable),
+          refColumns: [],
+          onDelete: String(r.del) as FkAction,
+          onUpdate: String(r.upd) as FkAction,
+        };
+        map.set(name, fk);
+      }
+      fk.columns.push(String(r.col));
+      fk.refColumns.push(String(r.rcol));
+    }
+    return [...map.values()];
+  }
+
+  async tableDetail(database: string, table: string): Promise<TableDetail | null> {
+    const { rows } = await this.query(
+      `SELECT t.TABLE_NAME AS name, t.TABLE_TYPE AS type, t.ENGINE AS engine, t.TABLE_COLLATION AS collation,
+              t.TABLE_COMMENT AS comment, t.TABLE_ROWS AS rows_, t.AUTO_INCREMENT AS ai, t.ROW_FORMAT AS rf,
+              t.DATA_LENGTH AS dl, t.INDEX_LENGTH AS il, t.DATA_FREE AS df, t.CREATE_TIME AS ct, t.UPDATE_TIME AS ut,
+              v.VIEW_DEFINITION AS vd
+         FROM information_schema.TABLES t
+         LEFT JOIN information_schema.VIEWS v ON v.TABLE_SCHEMA = t.TABLE_SCHEMA AND v.TABLE_NAME = t.TABLE_NAME
+        WHERE t.TABLE_SCHEMA = ? AND t.TABLE_NAME = ?`,
+      [database, table],
+    );
+    const r = rows[0];
+    if (!r) return null;
+    const isView = String(r.type) === 'VIEW';
+    const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+    return {
       name: String(r.name),
-      type: String(r.type),
-      nullable: String(r.nullable) === 'YES',
-      default: r.def === null || r.def === undefined ? null : String(r.def),
+      kind: isView ? 'view' : 'table',
+      engine: r.engine ? String(r.engine) : null,
       collation: r.collation ? String(r.collation) : null,
-      primaryKey: String(r.ckey) === 'PRI',
-      extra: r.extra ? String(r.extra) : null,
-      comment: r.comment ? String(r.comment) : null,
+      comment: r.comment && !isView ? String(r.comment) : null,
+      rows: isView ? null : n(r.rows_),
+      autoIncrement: n(r.ai),
+      rowFormat: r.rf ? String(r.rf) : null,
+      dataLength: n(r.dl),
+      indexLength: n(r.il),
+      dataFree: n(r.df),
+      createTime: r.ct ? String(r.ct) : null,
+      updateTime: r.ut ? String(r.ut) : null,
+      viewDefinition: r.vd ? String(r.vd) : null,
+    };
+  }
+
+  async showCreate(database: string, table: string): Promise<string> {
+    const { rows } = await this.query(
+      `SHOW CREATE TABLE ${quoteMysqlIdent(database)}.${quoteMysqlIdent(table)}`,
+    );
+    const r = rows[0] ?? {};
+    return String(r['Create Table'] ?? r['Create View'] ?? '');
+  }
+
+  async listCollations(): Promise<CollationInfo[]> {
+    const { rows } = await this.query(
+      `SELECT COLLATION_NAME AS c, CHARACTER_SET_NAME AS cs, IS_DEFAULT AS d FROM information_schema.COLLATIONS
+        WHERE CHARACTER_SET_NAME IS NOT NULL ORDER BY CHARACTER_SET_NAME, COLLATION_NAME`,
+    );
+    return rows.map((r) => ({
+      collation: String(r.c),
+      charset: String(r.cs),
+      isDefault: String(r.d) === 'Yes',
     }));
+  }
+
+  async forget(): Promise<void> {
+    this.currentDb = undefined;
   }
 
   private async use(database: string) {
