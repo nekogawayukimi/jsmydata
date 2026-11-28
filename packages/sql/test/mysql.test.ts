@@ -1,3 +1,4 @@
+import { parseDefaultSql } from '@jsmydata/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mysqlDialect, type Connection } from '../src/index.js';
 
@@ -111,7 +112,9 @@ describe.skipIf(!url)('dialecte MySQL / MariaDB', () => {
     );
     const cols = await conn.listColumns(db, 'disque');
     expect(cols[0]).toMatchObject({ autoIncrement: true });
-    expect(cols[2]).toMatchObject({ defaultSql: "'l\\'été'" });
+    // MySQL renvoie la valeur brute (requotée par le dialecte), MariaDB l'expression SQL telle que stockée.
+    expect(["'l\\'été'", "'l''été'"]).toContain(cols[2]!.defaultSql);
+    expect(parseDefaultSql(cols[2]!.defaultSql)).toEqual({ kind: 'value', value: "l'été" });
     expect(['NULL', null]).toContain(cols[3]!.defaultSql);
     expect(cols[4]).toMatchObject({ onUpdateCurrentTimestamp: true });
     expect(cols[4]!.defaultSql?.toLowerCase()).toMatch(/^current_timestamp/);
