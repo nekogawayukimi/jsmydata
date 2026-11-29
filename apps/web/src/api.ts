@@ -38,7 +38,11 @@ export function setCsrfToken(token: string) {
   csrfToken = token;
 }
 
-async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+async function call<T>(
+  path: string,
+  init: { method?: string; body?: unknown } = {},
+  retried = false,
+): Promise<T> {
   const method = init.method ?? 'GET';
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (init.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -56,6 +60,13 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
       code: 'HTTP_' + res.status,
       message: res.statusText,
     };
+    // Jeton périmé (session expirée, serveur redémarré, déconnexion dans un autre onglet) :
+    // nouveau jeton pour la session courante, puis une seule nouvelle tentative.
+    if (res.status === 403 && body.code === 'CSRF' && !retried && method !== 'GET') {
+      const me = await call<MeResponse>('/auth/me', {}, true);
+      setCsrfToken(me.csrfToken);
+      return call<T>(path, init, true);
+    }
     throw new ApiError(res.status, body);
   }
   return data as T;
@@ -76,8 +87,12 @@ export const api = {
     setCsrfToken(me.csrfToken);
     return me;
   },
-  logout: (server?: string) =>
-    call<MeResponse>('/auth/logout', { method: 'POST', body: server ? { server } : {} }),
+  logout: async (server?: string) => {
+    const me = await call<MeResponse>('/auth/logout', { method: 'POST', body: server ? { server } : {} });
+    // Session détruite : le prochain envoi (connexion) demandera un nouveau jeton.
+    if (!server) setCsrfToken(me.csrfToken);
+    return me;
+  },
   info: (srv: string) => call<ServerInfo>(`/srv/${enc(srv)}/info`),
   databases: (srv: string) =>
     call<{ databases: DatabaseInfo[] }>(`/srv/${enc(srv)}/databases`).then((r) => r.databases),
