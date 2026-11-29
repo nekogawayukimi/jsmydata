@@ -4,6 +4,12 @@ import { Layout } from './components/Layout';
 import { Browse } from './pages/Browse';
 import { ExportPage } from './pages/ExportPage';
 import { ImportPage } from './pages/ImportPage';
+import { BinlogPage, CharsetsPage, EnginesPage, PluginsPage } from './pages/admin/InfoPages';
+import { PrivilegesPage } from './pages/admin/PrivilegesPage';
+import { ReplicationPage } from './pages/admin/ReplicationPage';
+import { StatusPage } from './pages/admin/StatusPage';
+import { UsersPage } from './pages/admin/UsersPage';
+import { VariablesPage } from './pages/admin/VariablesPage';
 import { CreateTable, TableColumns } from './pages/ColumnsForm';
 import { CreateView, DatabaseOperations, TableOperations } from './pages/Operations';
 import { DatabaseStructure } from './pages/DatabaseStructure';
@@ -51,6 +57,14 @@ const router = createBrowserRouter([
               sql: () => <SqlPage />,
               export: () => <ExportPage scope="server" />,
               import: () => <ImportPage scope="server" />,
+              status: () => <StatusPage />,
+              users: () => <UsersPage />,
+              replication: () => <ReplicationPage />,
+              variables: () => <VariablesPage />,
+              charsets: () => <CharsetsPage />,
+              engines: () => <EnginesPage />,
+              plugins: () => <PluginsPage />,
+              binlog: () => <BinlogPage />,
             }}
           />
         ),
@@ -70,6 +84,7 @@ const router = createBrowserRouter([
               operations: () => <DatabaseOperations />,
               export: () => <ExportPage scope="database" />,
               import: () => <ImportPage scope="database" />,
+              privileges: () => <PrivilegesPage scope="database" />,
             }}
           />
         ),
@@ -88,6 +103,7 @@ const router = createBrowserRouter([
               operations: () => <TableOperations />,
               export: () => <ExportPage scope="table" />,
               import: () => <ImportPage scope="table" />,
+              privileges: () => <PrivilegesPage scope="table" />,
             }}
           />
         ),

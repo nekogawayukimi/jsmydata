@@ -16,6 +16,7 @@ import {
   DATABASE_TABS,
   paths,
   SERVER_TABS,
+  tabLabel,
   TABLE_TABS,
   visibleTabs,
   type DatabaseTab,
@@ -116,21 +117,21 @@ function TabBar({ server }: { server: SessionServer }) {
   if (db && table) {
     items = visibleTabs(TABLE_TABS, caps).map((tab) => ({
       key: tab.key,
-      label: t(`tabs.${tab.label}`),
+      label: t(`tabs.${tabLabel(tab, server.engine)}`),
       lot: tab.lot,
       to: paths.table(server.id, db, table, tab.key as TableTab, schema),
     }));
   } else if (db) {
     items = visibleTabs(DATABASE_TABS, caps).map((tab) => ({
       key: tab.key,
-      label: t(`tabs.${tab.label}`),
+      label: t(`tabs.${tabLabel(tab, server.engine)}`),
       lot: tab.lot,
       to: paths.database(server.id, db, tab.key as DatabaseTab, schema),
     }));
   } else {
     items = visibleTabs(SERVER_TABS, caps).map((tab) => ({
       key: tab.key,
-      label: t(`tabs.${tab.label}`),
+      label: t(`tabs.${tabLabel(tab, server.engine)}`),
       lot: tab.lot,
       to: paths.server(server.id, tab.key as ServerTab),
     }));

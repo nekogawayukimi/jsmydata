@@ -509,6 +509,7 @@ export const mysqlDialect: Dialect = {
     replication: true,
     processList: true,
     serverVariables: true,
+    binaryLog: true,
   },
   quoteIdent: quoteMysqlIdent,
   quoteLiteral: quoteMysqlLiteral,

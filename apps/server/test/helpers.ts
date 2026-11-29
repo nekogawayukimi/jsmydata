@@ -52,6 +52,11 @@ export async function login(app: Parameters<typeof request.agent>[0], body: Reco
         .post('/api/v1' + url)
         .set('x-csrf-token', csrf)
         .send(data as object),
+    put: (url: string, data: unknown) =>
+      agent
+        .put('/api/v1' + url)
+        .set('x-csrf-token', csrf)
+        .send(data as object),
     patch: (url: string, data: unknown) =>
       agent
         .patch('/api/v1' + url)
