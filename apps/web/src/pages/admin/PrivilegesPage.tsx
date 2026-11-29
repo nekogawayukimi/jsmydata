@@ -113,7 +113,7 @@ function MysqlHolders({
         empty={t('adm.priv.nobody')}
       />
       {scope === 'database' ? (
-        <p className="op-links">
+        <p className="link-bar">
           <Link to={`${users}?view=add&db=${encodeURIComponent(db!)}`}>
             <Icon name="plus" /> {t('adm.users.add')}
           </Link>

@@ -150,7 +150,7 @@ function PgOverview({ roles }: { roles: PgRole[] }) {
         </button>
       </div>
       <p className="help">{t('adm.roles.dropHelp')}</p>
-      <p className="op-links">
+      <p className="link-bar">
         <Link to="?view=add">
           <Icon name="plus" /> {t('adm.roles.add')}
         </Link>
@@ -299,7 +299,7 @@ function PgRoleAdd({ roles }: { roles: PgRole[] }) {
       <h2>
         <Icon name="plus" /> {t('adm.roles.add')}
       </h2>
-      <p>
+      <p className="link-bar">
         <Link to="?">{t('adm.back')}</Link>
       </p>
       {action.feedback}
@@ -372,7 +372,7 @@ function PgRoleEdit({ name, roles }: { name: string; roles: PgRole[] }) {
       <h2>
         <Icon name="table" /> {t('adm.roles.editTitle', { name })}
       </h2>
-      <p>
+      <p className="link-bar">
         <Link to="?">{t('adm.back')}</Link>
       </p>
       {action.feedback}
