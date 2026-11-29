@@ -17,6 +17,9 @@ const PATHS = {
   plusBox: 'M2 2h12v12H2zm1.5 1.5v9h9v-9zM7.3 5h1.4v2.3H11v1.4H8.7V11H7.3V8.7H5V7.3h2.3z',
   minusBox: 'M2 2h12v12H2zm1.5 1.5v9h9v-9zM5 7.3h6v1.4H5z',
   doc: 'M3 1h7l3 3v11H3zm1.5 1.5v11h7V5H9V2.5z',
+  status: 'M1 14h14v1.5H1zM2 9h2.5v4H2zm4-4h2.5v8H6zm4 2h2.5v6H10zm4-5h-.5v11H14z',
+  users:
+    'M5.5 7a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm5.5 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM1 13c0-2.5 2-4.5 4.5-4.5S10 10.5 10 13v1H1zm10-4c2 0 4 1.5 4 4v1h-4v-1c0-1.5-.5-2.8-1.4-3.8.4-.1.9-.2 1.4-.2z',
   export: 'M7 1h2v7.2l2.6-2.6 1.4 1.4L8 12 3 7l1.4-1.4L7 8.2zM2 13h12v2H2z',
   import: 'M7 12V4.8L4.4 7.4 3 6l5-5 5 5-1.4 1.4L9 4.8V12zM2 13h12v2H2z',
 } as const;

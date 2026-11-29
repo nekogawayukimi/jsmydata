@@ -1,9 +1,9 @@
+import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createBrowserRouter, Navigate, RouterProvider, useParams } from 'react-router';
 import { Layout } from './components/Layout';
 import { Browse } from './pages/Browse';
-import { ExportPage } from './pages/ExportPage';
-import { ImportPage } from './pages/ImportPage';
+import { Loading } from './components/Message';
 import { CreateTable, TableColumns } from './pages/ColumnsForm';
 import { CreateView, DatabaseOperations, TableOperations } from './pages/Operations';
 import { DatabaseStructure } from './pages/DatabaseStructure';
@@ -18,6 +18,25 @@ import { ServerDatabases } from './pages/ServerDatabases';
 import { TableStructure } from './pages/TableStructure';
 import { DATABASE_TABS, SERVER_TABS, TABLE_TABS, type TabDef } from './routes';
 
+// Écrans moins fréquents (import / export, administration) chargés à la demande.
+const ExportPage = lazy(() => import('./pages/ExportPage').then((m) => ({ default: m.ExportPage })));
+const ImportPage = lazy(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })));
+const StatusPage = lazy(() => import('./pages/admin/StatusPage').then((m) => ({ default: m.StatusPage })));
+const UsersPage = lazy(() => import('./pages/admin/UsersPage').then((m) => ({ default: m.UsersPage })));
+const ReplicationPage = lazy(() =>
+  import('./pages/admin/ReplicationPage').then((m) => ({ default: m.ReplicationPage })),
+);
+const VariablesPage = lazy(() =>
+  import('./pages/admin/VariablesPage').then((m) => ({ default: m.VariablesPage })),
+);
+const PrivilegesPage = lazy(() =>
+  import('./pages/admin/PrivilegesPage').then((m) => ({ default: m.PrivilegesPage })),
+);
+const CharsetsPage = lazy(() => import('./pages/admin/InfoPages').then((m) => ({ default: m.CharsetsPage })));
+const EnginesPage = lazy(() => import('./pages/admin/InfoPages').then((m) => ({ default: m.EnginesPage })));
+const PluginsPage = lazy(() => import('./pages/admin/InfoPages').then((m) => ({ default: m.PluginsPage })));
+const BinlogPage = lazy(() => import('./pages/admin/InfoPages').then((m) => ({ default: m.BinlogPage })));
+
 function TabPage<K extends string>({
   tabs,
   screens,
@@ -30,7 +49,11 @@ function TabPage<K extends string>({
   const def = tabs.find((x) => x.key === tab);
   if (!def) return <Navigate to=".." relative="path" replace />;
   const screen = screens[def.key];
-  return screen ? <>{screen()}</> : <Placeholder tabLabel={t(`tabs.${def.label}`)} lot={def.lot} />;
+  return screen ? (
+    <Suspense fallback={<Loading />}>{screen()}</Suspense>
+  ) : (
+    <Placeholder tabLabel={t(`tabs.${def.label}`)} lot={def.lot} />
+  );
 }
 
 const router = createBrowserRouter([
@@ -51,6 +74,14 @@ const router = createBrowserRouter([
               sql: () => <SqlPage />,
               export: () => <ExportPage scope="server" />,
               import: () => <ImportPage scope="server" />,
+              status: () => <StatusPage />,
+              users: () => <UsersPage />,
+              replication: () => <ReplicationPage />,
+              variables: () => <VariablesPage />,
+              charsets: () => <CharsetsPage />,
+              engines: () => <EnginesPage />,
+              plugins: () => <PluginsPage />,
+              binlog: () => <BinlogPage />,
             }}
           />
         ),
@@ -70,6 +101,7 @@ const router = createBrowserRouter([
               operations: () => <DatabaseOperations />,
               export: () => <ExportPage scope="database" />,
               import: () => <ImportPage scope="database" />,
+              privileges: () => <PrivilegesPage scope="database" />,
             }}
           />
         ),
@@ -88,6 +120,7 @@ const router = createBrowserRouter([
               operations: () => <TableOperations />,
               export: () => <ExportPage scope="table" />,
               import: () => <ImportPage scope="table" />,
+              privileges: () => <PrivilegesPage scope="table" />,
             }}
           />
         ),

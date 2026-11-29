@@ -555,6 +555,7 @@ export const postgresDialect: Dialect = {
     replication: true,
     processList: true,
     serverVariables: true,
+    binaryLog: false,
   },
   quoteIdent: quoteAnsiIdent,
   quoteLiteral: quoteAnsiLiteral,

@@ -1,4 +1,4 @@
-import type { Capabilities } from '@jsmydata/shared';
+import type { Capabilities, Engine } from '@jsmydata/shared';
 import type { Messages } from './i18n/fr';
 
 /** Construction des URL : /server/:srv/db/:db/table/:table/:tab, schéma PostgreSQL en paramètre ?schema=. */
@@ -29,7 +29,12 @@ export interface TabDef<K extends string> {
   lot: number;
   /** Onglet masqué si le moteur ne le supporte pas. */
   requires?: keyof Capabilities;
+  /** Libellé propre à un moteur (Rôles pour PostgreSQL, PRAGMA pour SQLite). */
+  engineLabels?: Partial<Record<Engine, TabKey>>;
 }
+
+export const tabLabel = <K extends string>(tab: TabDef<K>, engine: Engine | undefined): TabKey =>
+  (engine && tab.engineLabels?.[engine]) || tab.label;
 
 export type ServerTab =
   | 'databases'
@@ -43,7 +48,8 @@ export type ServerTab =
   | 'variables'
   | 'charsets'
   | 'engines'
-  | 'plugins';
+  | 'plugins'
+  | 'binlog';
 
 export type DatabaseTab =
   | 'structure'
@@ -78,16 +84,23 @@ export type TableTab =
 export const SERVER_TABS: TabDef<ServerTab>[] = [
   { key: 'databases', label: 'databases', lot: 0 },
   { key: 'sql', label: 'sql', lot: 0 },
-  { key: 'status', label: 'status', lot: 4 },
-  { key: 'users', label: 'users', lot: 4, requires: 'users' },
+  { key: 'status', label: 'status', lot: 0 },
+  { key: 'users', label: 'users', lot: 0, requires: 'users', engineLabels: { postgres: 'roles' } },
   { key: 'export', label: 'export', lot: 0 },
   { key: 'import', label: 'import', lot: 0 },
   { key: 'settings', label: 'settings', lot: 5 },
-  { key: 'replication', label: 'replication', lot: 4, requires: 'replication' },
-  { key: 'variables', label: 'variables', lot: 4, requires: 'serverVariables' },
-  { key: 'charsets', label: 'charsets', lot: 4, requires: 'users' },
-  { key: 'engines', label: 'engines', lot: 4, requires: 'storageEngines' },
-  { key: 'plugins', label: 'plugins', lot: 4, requires: 'users' },
+  { key: 'replication', label: 'replication', lot: 0, requires: 'replication' },
+  {
+    key: 'variables',
+    label: 'variables',
+    lot: 0,
+    requires: 'serverVariables',
+    engineLabels: { sqlite: 'pragma' },
+  },
+  { key: 'charsets', label: 'charsets', lot: 0 },
+  { key: 'engines', label: 'engines', lot: 0, requires: 'storageEngines' },
+  { key: 'plugins', label: 'plugins', lot: 0 },
+  { key: 'binlog', label: 'binlog', lot: 0, requires: 'binaryLog' },
 ];
 
 export const DATABASE_TABS: TabDef<DatabaseTab>[] = [
@@ -98,7 +111,7 @@ export const DATABASE_TABS: TabDef<DatabaseTab>[] = [
   { key: 'export', label: 'export', lot: 0 },
   { key: 'import', label: 'import', lot: 0 },
   { key: 'operations', label: 'operations', lot: 0 },
-  { key: 'privileges', label: 'privileges', lot: 4, requires: 'users' },
+  { key: 'privileges', label: 'privileges', lot: 0, requires: 'users' },
   { key: 'routines', label: 'routines', lot: 5, requires: 'routines' },
   { key: 'events', label: 'events', lot: 5, requires: 'events' },
   { key: 'triggers', label: 'triggers', lot: 5, requires: 'triggers' },
@@ -115,7 +128,7 @@ export const TABLE_TABS: TabDef<TableTab>[] = [
   { key: 'insert', label: 'insert', lot: 0 },
   { key: 'export', label: 'export', lot: 0 },
   { key: 'import', label: 'import', lot: 0 },
-  { key: 'privileges', label: 'privileges', lot: 4, requires: 'users' },
+  { key: 'privileges', label: 'privileges', lot: 0, requires: 'users' },
   { key: 'operations', label: 'operations', lot: 0 },
   { key: 'tracking', label: 'tracking', lot: 5 },
   { key: 'triggers', label: 'triggers', lot: 5, requires: 'triggers' },

@@ -2,7 +2,7 @@
 
 Administration web de bases **MySQL / MariaDB**, **PostgreSQL** et **SQLite**, avec l'expérience utilisateur de phpMyAdmin, sur une pile 100 % JavaScript : **React** côté client, **Express** (Node.js) côté serveur. Aucun PHP requis.
 
-> État : **lots 0 à 3**. Connexion (cookie, config, http, signon, serveur libre), navigation, Parcourir avec édition en ligne, Insérer / Modifier / Copier / Supprimer, Rechercher (table et base), éditeur SQL multi-instructions et console ; création et modification de bases, schémas, tables, colonnes, index, clés étrangères et vues, onglets Opérations (renommer, copier, déplacer, maintenance, vider, supprimer), avec aperçu du SQL avant exécution ; import et export dans tous les formats de phpMyAdmin, pour les trois moteurs. Les autres onglets sont présents (parité d'interface) et signalent le lot qui les livrera.
+> État : **lots 0 à 4**. Connexion (cookie, config, http, signon, serveur libre), navigation, Parcourir avec édition en ligne, Insérer / Modifier / Copier / Supprimer, Rechercher (table et base), éditeur SQL multi-instructions et console ; création et modification de bases, schémas, tables, colonnes, index, clés étrangères et vues, onglets Opérations (renommer, copier, déplacer, maintenance, vider, supprimer), avec aperçu du SQL avant exécution ; import et export dans tous les formats de phpMyAdmin ; administration du serveur (état, surveillance, conseiller, processus, variables, comptes et privilèges, rôles et RLS PostgreSQL, réplication, moteurs, extensions, journaux binaires, PRAGMA SQLite), pour les trois moteurs. Les autres onglets sont présents (parité d'interface) et signalent le lot qui les livrera.
 
 Sous SQLite, les modifications que `ALTER TABLE` ne permet pas (type, contrainte, clé étrangère) passent par une reconstruction de la table dans une transaction, clés étrangères vérifiées avant validation.
 
@@ -110,11 +110,20 @@ Chaque moteur implémente l'interface `Dialect` de `packages/sql` (connexion, in
 | 1. Données            | Parcourir, édition en ligne, Insérer, Rechercher, éditeur SQL, console                                                   | **fait**     |
 | 2. Structure          | Création / modification de bases, tables, colonnes, index, clés, vues                                                    | **fait** (1) |
 | 3. Import / export    | Tous les formats, dumps natifs, export Tableau PHP et Tableau JS                                                         | **fait** (2) |
-| 4. Administration     | Comptes, privilèges, état, variables, réplication, processus                                                             | à venir      |
+| 4. Administration     | Comptes, privilèges, état, variables, réplication, processus                                                             | **fait** (3) |
 | 5. Fonctions avancées | Stockage de configuration, concepteur, suivi, colonnes centrales, 2FA…                                                   | à venir      |
 
 (1) Restent du périmètre phpMyAdmin pour la structure : partitions, statistiques de base, séquences PostgreSQL, normalisation, « Proposer une structure », vérification de l'intégrité référentielle, colonnes centrales (lot 5).
 (2) Restent : modèles d'export (stockage de configuration, lot 5), import ESRI Shapefile et CSV par LOAD DATA, export PDF limité aux caractères latins.
+(3) Restent : groupes d'utilisateurs (stockage de configuration, lot 5), analyse des journaux lent et général dans la surveillance, import / export de la disposition des graphiques.
+
+## Administration
+
+| Moteur          | Fonctions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MySQL / MariaDB | État (trafic, connexions), processus (arrêt, annulation, rafraîchissement automatique), statistiques des requêtes, variables d'état, surveillance temps réel, conseiller ; variables (SET GLOBAL / SESSION / PERSIST) ; comptes : création, privilèges globaux, par base, par table, par colonne et par routine, rôles, mot de passe, verrouillage, expiration, limites, SSL, copie, export des GRANT ; réplication source et réplica ; moteurs, extensions, jeux de caractères, journaux binaires |
+| PostgreSQL      | Activité (pg_stat_activity), statistiques par base, surveillance, conseiller ; réglages (ALTER SYSTEM, SET) ; rôles, appartenances, droits sur bases, schémas, tables et colonnes ; sécurité au niveau des lignes (politiques) ; extensions par base ; réplication physique et logique (publications, abonnements) ; VACUUM de base                                                                                                                                                                |
+| SQLite          | Fichier, intégrité, clés étrangères, VACUUM, ANALYZE, optimize, point de contrôle WAL ; PRAGMA ; options de compilation et fonctions                                                                                                                                                                                                                                                                                                                                                               |
 
 ## Licence
 

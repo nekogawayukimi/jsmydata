@@ -449,3 +449,285 @@ export const transfer = {
     };
   },
 };
+
+// ------------------------------------------------------------------ Administration (lot 4)
+
+export interface ActionResult {
+  sql: string[];
+  executed: boolean;
+}
+
+export interface ProcessListResult {
+  columns: string[];
+  rows: Record<string, unknown>[];
+  idColumn: string;
+  queryColumn: string;
+}
+
+export interface AdminVariable {
+  name: string;
+  value: string | null;
+  session: string | null;
+  editable: boolean;
+  unit?: string;
+  category?: string;
+  description?: string;
+  context?: string;
+  choices?: string[];
+  min?: string;
+  max?: string;
+  source?: string;
+  pendingRestart?: boolean;
+  persistent?: boolean;
+  needsVacuum?: boolean;
+}
+
+export interface AdvisorRule {
+  id: string;
+  triggered: boolean;
+  value: string;
+}
+
+export interface CharsetsResult {
+  charsets: {
+    name: string;
+    description: string;
+    defaultCollation: string;
+    maxlen: number;
+    isDefault?: boolean;
+  }[];
+  collations: { name: string; charset: string; isDefault: boolean; provider?: string; locale?: string }[];
+}
+
+export interface QueryStats {
+  total: number;
+  uptime: number;
+  commands: { name: string; count: number }[];
+  top: Record<string, unknown>[];
+}
+
+export interface MysqlGrant {
+  level: 'global' | 'database' | 'table' | 'routine';
+  db: string;
+  table: string;
+  routineType?: 'PROCEDURE' | 'FUNCTION';
+  privileges: string[];
+  columns: Record<string, string[]>;
+  grantOption: boolean;
+}
+
+export interface MysqlAccount {
+  user: string;
+  host: string;
+  plugin: string;
+  hasPassword: boolean;
+  locked: boolean;
+  expired: boolean;
+  isRole: boolean;
+  global: string[];
+  grantOption: boolean;
+  grants: MysqlGrant[];
+  roles: { name: string; host: string | null; admin: boolean }[];
+}
+
+export interface MysqlCatalog {
+  levels: Record<
+    'global' | 'database' | 'table' | 'routine',
+    { data: string[]; structure: string[]; admin: string[] }
+  >;
+  dynamic: string[];
+  columns: string[];
+}
+
+export interface MysqlAccountDetail {
+  user: string;
+  host: string;
+  grants: MysqlGrant[];
+  roles: { name: string; host: string | null; admin: boolean }[];
+  defaultRoles: string[];
+  sql: string[];
+  plugin: string;
+  locked: boolean;
+  expired: boolean;
+  limits: { maxQueries: number; maxUpdates: number; maxConnections: number; maxUserConnections: number };
+  ssl: { type: 'NONE' | 'SSL' | 'X509' | 'SPECIFIED'; cipher: string; issuer: string; subject: string };
+}
+
+export interface PgRole {
+  name: string;
+  builtin: boolean;
+  login: boolean;
+  superuser: boolean;
+  createdb: boolean;
+  createrole: boolean;
+  inherit: boolean;
+  replication: boolean;
+  bypassrls: boolean;
+  connectionLimit: number;
+  validUntil: string | null;
+  memberOf: string[];
+  members: string[];
+  comment: string;
+}
+
+export interface PgAcl {
+  object: string;
+  schema?: string;
+  column?: string;
+  kind?: string;
+  grantee: string;
+  privilege: string;
+  grantable: boolean;
+}
+
+export interface PgPrivileges {
+  databases: PgAcl[];
+  schemas: PgAcl[];
+  tables: PgAcl[];
+  columns: PgAcl[];
+  owner: string | null;
+}
+
+export interface PgRls {
+  enabled: boolean;
+  forced: boolean;
+  policies: {
+    name: string;
+    permissive: boolean;
+    roles: string[];
+    command: string;
+    using: string | null;
+    check: string | null;
+  }[];
+}
+
+export type UsersResult =
+  | { engine: 'mysql'; accounts: MysqlAccount[]; plugins: string[]; catalog: MysqlCatalog }
+  | { engine: 'postgres'; roles: PgRole[]; catalog: Record<string, string[]> };
+
+export type PrivilegesResult =
+  | {
+      engine: 'mysql';
+      holders: {
+        user: string;
+        host: string;
+        isRole: boolean;
+        level: MysqlGrant['level'];
+        target: string;
+        privileges: string[];
+        columns: Record<string, string[]>;
+        grantOption: boolean;
+      }[];
+    }
+  | { engine: 'postgres'; privileges: PgPrivileges; rls: PgRls | null; roles: string[] };
+
+const A = (srv: string) => `/srv/${enc(srv)}/admin`;
+const qs = (o: Record<string, string | number | undefined>) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== '') p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : '';
+};
+
+export const admin = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  status: (srv: string, db?: string) => call<any>(`${A(srv)}/status${qs({ db })}`),
+  sample: (srv: string) => call<{ t: number; values: Record<string, number> }>(`${A(srv)}/status/sample`),
+  statusVariables: (srv: string) => call<Record<string, string>>(`${A(srv)}/status/variables`),
+  queries: (srv: string) => call<QueryStats>(`${A(srv)}/status/queries`),
+  advisor: (srv: string) => call<AdvisorRule[]>(`${A(srv)}/advisor`),
+  processes: (srv: string) => call<ProcessListResult>(`${A(srv)}/processes`),
+  kill: (srv: string, id: number | string, mode: 'query' | 'connection') =>
+    call<{ ok: boolean }>(`${A(srv)}/processes/${enc(String(id))}/kill`, { method: 'POST', body: { mode } }),
+  variables: (srv: string, db?: string) => call<AdminVariable[]>(`${A(srv)}/variables${qs({ db })}`),
+  setVariable: (
+    srv: string,
+    name: string,
+    value: string,
+    scope: 'global' | 'session' | 'persist' | 'reset',
+    db?: string,
+  ) =>
+    call<{ ok: boolean }>(`${A(srv)}/variables/${enc(name)}${qs({ db })}`, {
+      method: 'PUT',
+      body: { value, scope },
+    }),
+  charsets: (srv: string) => call<CharsetsResult>(`${A(srv)}/charsets`),
+  engines: (srv: string) =>
+    call<
+      {
+        name: string;
+        support: string;
+        comment: string;
+        transactions: string;
+        xa: string;
+        savepoints: string;
+      }[]
+    >(`${A(srv)}/engines`),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  engine: (srv: string, name: string) => call<any>(`${A(srv)}/engines/${enc(name)}`),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  plugins: (srv: string, db?: string) => call<any>(`${A(srv)}/plugins${qs({ db })}`),
+  extension: (
+    srv: string,
+    body: {
+      db: string;
+      name: string;
+      action: 'create' | 'drop' | 'update';
+      schema?: string;
+      cascade?: boolean;
+    },
+  ) => call<ActionResult>(`${A(srv)}/extensions`, { method: 'POST', body }),
+  maintenance: (srv: string, body: Record<string, unknown>) =>
+    call<{ sql: string; rows: Record<string, unknown>[] }>(`${A(srv)}/maintenance`, { method: 'POST', body }),
+  binlog: (srv: string, o: { log?: string; offset?: number; limit?: number }) =>
+    call<{
+      logs: { name: string; size: number }[];
+      log: string | null;
+      offset: number;
+      limit: number;
+      events: Record<string, unknown>[];
+    }>(`${A(srv)}/binlog${qs(o)}`),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  replication: (srv: string, db?: string) => call<any>(`${A(srv)}/replication${qs({ db })}`),
+  replicationAction: (
+    srv: string,
+    body: {
+      action: 'start' | 'stop' | 'reset' | 'skip';
+      thread?: 'io' | 'sql' | 'both';
+      channel?: string;
+      count?: number;
+    },
+  ) => call<{ ok: boolean }>(`${A(srv)}/replication/action`, { method: 'POST', body }),
+  configureReplica: (srv: string, body: Record<string, unknown>) =>
+    call<ActionResult>(`${A(srv)}/replication/replica`, { method: 'POST', body }),
+  primaryConfig: (
+    srv: string,
+    body: { serverId: number; mode: 'all' | 'only' | 'except'; databases: string[] },
+  ) => call<{ config: string }>(`${A(srv)}/replication/primary-config`, { method: 'POST', body }),
+  publication: (srv: string, body: Record<string, unknown>) =>
+    call<ActionResult>(`${A(srv)}/replication/publications`, { method: 'POST', body }),
+  subscription: (srv: string, body: Record<string, unknown>) =>
+    call<ActionResult>(`${A(srv)}/replication/subscriptions`, { method: 'POST', body }),
+  users: (srv: string) => call<UsersResult>(`${A(srv)}/users`),
+  mysqlAccount: (srv: string, user: string, host: string) =>
+    call<MysqlAccountDetail>(`${A(srv)}/users/detail${qs({ user, host })}`),
+  pgRole: (srv: string, role: string, db?: string) =>
+    call<{ role: PgRole; database: string; privileges: PgPrivileges }>(
+      `${A(srv)}/users/detail${qs({ role, db })}`,
+    ),
+  createUser: (srv: string, body: Record<string, unknown>) =>
+    call<ActionResult>(`${A(srv)}/users`, { method: 'POST', body }),
+  alterUser: (srv: string, body: Record<string, unknown>) =>
+    call<ActionResult>(`${A(srv)}/users`, { method: 'PATCH', body }),
+  dropUsers: (srv: string, body: Record<string, unknown>) =>
+    call<ActionResult>(`${A(srv)}/users`, { method: 'DELETE', body }),
+  setPrivileges: (srv: string, body: Record<string, unknown>) =>
+    call<ActionResult>(`${A(srv)}/users/privileges`, { method: 'POST', body }),
+  exportGrants: (srv: string, accounts: { user: string; host: string }[]) =>
+    call<{ text: string }>(`${A(srv)}/users/export`, { method: 'POST', body: { accounts } }),
+  flush: (srv: string) => call<ActionResult>(`${A(srv)}/users/flush`, { method: 'POST', body: {} }),
+  privileges: (srv: string, db: string, o: { table?: string; schema?: string }) =>
+    call<PrivilegesResult>(`/srv/${enc(srv)}/db/${enc(db)}/privileges${qs(o)}`),
+  rls: (srv: string, db: string, table: string, body: Record<string, unknown>) =>
+    call<ActionResult>(`/srv/${enc(srv)}/db/${enc(db)}/table/${enc(table)}/rls`, { method: 'POST', body }),
+};

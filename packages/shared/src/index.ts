@@ -30,6 +30,8 @@ export interface Capabilities {
   replication: boolean;
   processList: boolean;
   serverVariables: boolean;
+  /** Journaux binaires (MySQL / MariaDB). */
+  binaryLog: boolean;
 }
 
 /** Serveur tel que présenté sur la page de connexion (aucun secret). */

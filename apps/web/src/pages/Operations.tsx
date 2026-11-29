@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { api, ddl } from '../api';
+import { admin, api, ddl } from '../api';
+import { useAdminAction } from '../components/AdminKit';
 import { DdlFeedback, useDdl } from '../components/Ddl';
 import { ErrorMessage, Loading, Message } from '../components/Message';
 import { paths } from '../routes';
@@ -608,6 +609,7 @@ export function DatabaseOperations() {
         </form>
       ) : null}
 
+      {server.engine === 'postgres' ? <PgVacuum db={db} /> : null}
       {e !== 'sqlite' ? (
         <div className="panel danger-zone">
           <h2>{t('tops.danger')}</h2>
@@ -800,6 +802,40 @@ export function CreateView() {
           {t('view.create')}
         </button>
       </div>
+    </form>
+  );
+}
+
+/** PostgreSQL : VACUUM de toute la base (ANALYZE, FULL, FREEZE). */
+function PgVacuum({ db }: { db: string }) {
+  const { t } = useTranslation();
+  const server = useCurrentServer()!;
+  const [o, setO] = useState({ analyze: true, full: false, freeze: false });
+  const action = useAdminAction();
+  return (
+    <form
+      className="panel"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void action.run(
+          async () => ({ sql: [(await admin.maintenance(server.id, { db, ...o })).sql], executed: true }),
+          {
+            confirm: o.full ? t('dbops.vacuumFullConfirm') : undefined,
+          },
+        );
+      }}
+    >
+      <h2>{t('dbops.vacuum')}</h2>
+      {action.feedback}
+      {(['analyze', 'full', 'freeze'] as const).map((k) => (
+        <label key={k} className="inline-check option-line">
+          <input type="checkbox" checked={o[k]} onChange={(e) => setO({ ...o, [k]: e.target.checked })} />{' '}
+          {k.toUpperCase()} — {t(`dbops.vacuumOpts.${k}`)}
+        </label>
+      ))}
+      <button type="submit" className="btn-primary" disabled={action.busy}>
+        VACUUM
+      </button>
     </form>
   );
 }

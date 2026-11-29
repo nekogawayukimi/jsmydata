@@ -379,6 +379,7 @@ export const sqliteDialect: Dialect = {
     replication: false,
     processList: false,
     serverVariables: true,
+    binaryLog: false,
   },
   quoteIdent: quoteAnsiIdent,
   quoteLiteral: quoteAnsiLiteral,
