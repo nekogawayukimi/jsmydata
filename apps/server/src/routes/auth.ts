@@ -10,6 +10,7 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { ServerConfig } from '../config.js';
 import type { Context, Credentials } from '../context.js';
+import { sessionCookieName } from '../cookie.js';
 import { listSqliteFiles } from '../detect.js';
 import { HttpError } from '../errors.js';
 import { verifySignonToken } from '../signon.js';
@@ -181,7 +182,12 @@ export function authRoutes(ctx: Context): Router {
     );
     await ctx.manager.close(req.sessionID);
     await new Promise<void>((ok) => req.session.destroy(() => ok()));
-    res.clearCookie('jsmydata');
+    res.clearCookie(sessionCookieName(req.secure), {
+      path: '/',
+      secure: req.secure,
+      httpOnly: true,
+      sameSite: 'strict',
+    });
     res.json({
       authenticated: false,
       csrfToken: '',
