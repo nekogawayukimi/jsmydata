@@ -8,13 +8,12 @@ import { ErrorMessage, Loading, Message } from '../components/Message';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { changeLanguage, LANGUAGES } from '../i18n';
 import { paths } from '../routes';
-import { meKey, useMe, useServers } from '../session';
+import { meKey, useServers } from '../session';
 
 /** Page de connexion : langue, serveur, utilisateur, mot de passe (ou fichier pour SQLite). */
 export function Login() {
   const { t, i18n } = useTranslation();
   const servers = useServers();
-  const me = useMe();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [search] = useSearchParams();
@@ -38,8 +37,8 @@ export function Login() {
 
   const login = useMutation({
     mutationFn: async () => {
-      // Le jeton CSRF est obtenu avant toute requête modifiante.
-      if (!me.data) await qc.fetchQuery({ queryKey: meKey, queryFn: api.me });
+      // Jeton CSRF frais pour la session actuelle (elle a pu expirer depuis l'affichage de la page).
+      await qc.fetchQuery({ queryKey: meKey, queryFn: api.me, staleTime: 0 });
       return api.login(
         arbitrary
           ? { server: serverId, user, password, host, port: port ? Number(port) : undefined, engine }
