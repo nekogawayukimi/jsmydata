@@ -172,7 +172,7 @@ function MysqlOverview({ accounts, catalog }: { accounts: MysqlAccount[]; catalo
           {t('adm.users.dropSelected')}
         </button>
       </div>
-      <p className="op-links">
+      <p className="link-bar">
         <Link to="?view=add">
           <Icon name="plus" /> {t('adm.users.add')}
         </Link>
@@ -252,7 +252,7 @@ function MysqlAccountAdd({
       <h2>
         <Icon name="plus" /> {t('adm.users.add')}
       </h2>
-      <p>
+      <p className="link-bar">
         <Link to="?">{t('adm.back')}</Link>
       </p>
       {action.feedback}
@@ -389,7 +389,7 @@ function MysqlAccountEdit({
       <h2>
         <Icon name="table" /> {t('adm.users.editTitle', { account: `'${user}'@'${host}'` })}
       </h2>
-      <p className="op-links">
+      <p className="link-bar">
         <Link to="?">{t('adm.back')}</Link>
         <a href="#privs-global">{t('adm.users.sections.global')}</a>
         <a href="#privs-db">{t('adm.users.sections.database')}</a>

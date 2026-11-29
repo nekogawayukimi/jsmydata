@@ -103,7 +103,7 @@ export function EnginesPage() {
         <h2>
           <Icon name="table" /> {d.name}
         </h2>
-        <p>
+        <p className="link-bar">
           <Link to="?">{t('adm.back')}</Link>
         </p>
         <p>{d.comment}</p>
@@ -209,7 +209,7 @@ export function PluginsPage() {
         <h2>
           <Icon name="table" /> {t('tabs.plugins')}
         </h2>
-        <p className="op-links">
+        <p className="link-bar">
           {types.map((ty) => (
             <a key={ty} href={`#plugins-${ty}`}>
               {ty}

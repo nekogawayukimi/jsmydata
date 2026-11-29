@@ -727,6 +727,7 @@ td.editing {
 }
 .grid-bulk {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   margin: 4px 0 12px;
@@ -958,7 +959,37 @@ td.center {
   margin: 0 0 8px;
 }
 .op-links li {
-  padding: 2px 0;
+  padding: 3px 0;
+}
+.op-links li + li {
+  border-top: 1px dotted var(--panel-border);
+}
+
+/* Barre de liens d'action (Retour, Ajouter un compte, ancres de sections…) */
+.link-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 8px 0 14px;
+}
+.link-bar > a,
+.link-bar > .link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+  background: var(--panel-bg);
+  color: var(--link);
+  text-decoration: none;
+  line-height: 1.6;
+}
+.link-bar > a:hover,
+.link-bar > .link-button:hover {
+  background: var(--tab-hover-bg);
+  color: var(--link-hover);
 }
 .danger-zone {
   border-color: var(--error-border);
