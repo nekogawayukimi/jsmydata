@@ -1,3 +1,4 @@
+import { sessionCookieName } from './cookie.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_PREFIX, CSRF_HEADER } from '@jsmydata/shared';
@@ -63,23 +64,32 @@ export function createApp(opts: AppOptions) {
     });
   }
 
+  // Deux cookies de session distincts selon le protocole : un cookie « Secure »
+  // posé en HTTPS masque, pour le navigateur, tout cookie du même nom en HTTP
+  // (il refuse alors de l'écraser) ; la session HTTP ne tenait donc jamais et
+  // chaque envoi échouait sur le jeton CSRF quand on alternait http:// et https://.
   const MemoryStore = createMemoryStore(session);
-  app.use(
+  const store = opts.sessionStore ?? new MemoryStore({ checkPeriod: 60_000 });
+  // express-session greffe sa propre méthode generate() sur le stockage : chaque
+  // middleware reçoit donc une vue dérivée, qui partage les données du stockage réel.
+  const sessionFor = (secure: boolean) =>
     session({
-      name: 'jsmydata',
+      name: sessionCookieName(secure),
       secret: opts.secret.cookieSecret,
-      store: opts.sessionStore ?? new MemoryStore({ checkPeriod: 60_000 }),
+      store: Object.create(store) as session.Store,
       resave: false,
       saveUninitialized: false,
       rolling: true,
       cookie: {
         httpOnly: true,
         sameSite: 'strict',
-        secure: 'auto',
+        secure,
         maxAge: config.LoginCookieValidity * 1000,
       },
-    }),
-  );
+    });
+  const secureSession = sessionFor(true);
+  const plainSession = sessionFor(false);
+  app.use((req, res, next) => (req.secure ? secureSession : plainSession)(req, res, next));
 
   const api = express.Router();
   api.use(express.json({ limit: '8mb' }));
