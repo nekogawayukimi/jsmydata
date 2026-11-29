@@ -710,11 +710,24 @@ export async function setPrivileges(
     )
     .map(([p, c]) => `${p.toUpperCase()} (${c.map(quoteId).join(', ')})`);
   const sqls: string[] = [];
-  // Deux instructions : MariaDB refuse « ALL PRIVILEGES, GRANT OPTION ON … ».
-  for (const revoke of [
-    `REVOKE ALL PRIVILEGES ON ${target} FROM ${acct}`,
-    `REVOKE GRANT OPTION ON ${target} FROM ${acct}`,
-  ]) {
+  // MySQL 8 : « REVOKE ALL PRIVILEGES ON *.* » retire aussi les droits des autres niveaux ;
+  // au niveau global, on retire donc la liste exacte des privilèges détenus.
+  let revokes: string[];
+  if (o.level === 'global') {
+    const current = (await accountGrants(conn, user, host)).parsed.grants.find((g) => g.level === 'global');
+    const held = (current?.privileges ?? []).filter((p) => p !== 'GRANT');
+    revokes = [
+      ...(held.length ? [`REVOKE ${held.join(', ')} ON *.* FROM ${acct}`] : []),
+      ...(current?.grantOption ? [`REVOKE GRANT OPTION ON *.* FROM ${acct}`] : []),
+    ];
+  } else {
+    // Deux instructions : MariaDB refuse « ALL PRIVILEGES, GRANT OPTION ON … ».
+    revokes = [
+      `REVOKE ALL PRIVILEGES ON ${target} FROM ${acct}`,
+      `REVOKE GRANT OPTION ON ${target} FROM ${acct}`,
+    ];
+  }
+  for (const revoke of revokes) {
     try {
       await conn.execute(revoke);
       sqls.push(revoke);
