@@ -93,7 +93,9 @@ describe('Lot 5 — fonctions avancées (SQLite)', () => {
     await api.post('/srv/lite/sql', { sql: 'INSERT INTO commande VALUES (4, 2, 1)', db: 'main' });
     const n = await api.post('/srv/lite/sql', { sql: 'SELECT n FROM journal', db: 'main' });
     expect(n.body.results[0].rows[0][0]).toBe(10);
-    expect((await api.post(`${D}/triggers/drop`, { items: [{ name: 'trg_cmd', table: 'commande' }] })).status).toBe(200);
+    expect(
+      (await api.post(`${D}/triggers/drop`, { items: [{ name: 'trg_cmd', table: 'commande' }] })).status,
+    ).toBe(200);
     expect((await api.get(`${D}/triggers`)).body.triggers).toEqual([]);
   });
 
@@ -103,9 +105,15 @@ describe('Lot 5 — fonctions avancées (SQLite)', () => {
   });
 
   it('préférences, signets, favoris et récents', async () => {
-    expect((await api.put('/srv/lite/prefs', { prefs: { MaxRows: 50, NaturalOrder: true } })).status).toBe(200);
+    expect((await api.put('/srv/lite/prefs', { prefs: { MaxRows: 50, NaturalOrder: true } })).status).toBe(
+      200,
+    );
     expect((await api.get('/srv/lite/prefs')).body.prefs).toEqual({ MaxRows: 50, NaturalOrder: true });
-    const b = await api.post('/srv/lite/bookmarks', { label: 'Clients lyonnais', sql: "SELECT * FROM client WHERE ville = 'Lyon'", db: 'main' });
+    const b = await api.post('/srv/lite/bookmarks', {
+      label: 'Clients lyonnais',
+      sql: "SELECT * FROM client WHERE ville = 'Lyon'",
+      db: 'main',
+    });
     expect(b.body.id).toBeTruthy();
     const list = await api.get('/srv/lite/bookmarks?db=main');
     expect(list.body).toMatchObject([{ label: 'Clients lyonnais', mine: true, shared: false }]);
@@ -119,8 +127,14 @@ describe('Lot 5 — fonctions avancées (SQLite)', () => {
 
   it('concepteur : tables, relations et positions', async () => {
     const d = await api.get(`${D}/designer`);
-    expect(d.body.tables.map((t: { name: string }) => t.name).sort()).toEqual(['client', 'commande', 'journal']);
-    expect(d.body.relations).toMatchObject([{ table: 'commande', columns: ['client_id'], refTable: 'client', refColumns: ['id'] }]);
+    expect(d.body.tables.map((t: { name: string }) => t.name).sort()).toEqual([
+      'client',
+      'commande',
+      'journal',
+    ]);
+    expect(d.body.relations).toMatchObject([
+      { table: 'commande', columns: ['client_id'], refTable: 'client', refColumns: ['id'] },
+    ]);
     await api.put(`${D}/designer`, { positions: { client: { x: 10, y: 20 } } });
     expect((await api.get(`${D}/designer`)).body.positions).toEqual({ client: { x: 10, y: 20 } });
   });
@@ -137,7 +151,14 @@ describe('Lot 5 — fonctions avancées (SQLite)', () => {
     const spec = {
       columns: [
         { table: 'client', column: 'nom', show: true, sort: 'ASC', criteria: ["LIKE 'A%'", ''] },
-        { table: 'commande', column: 'total', show: true, aggregate: 'SUM', alias: 'somme', criteria: ['', '> 3'] },
+        {
+          table: 'commande',
+          column: 'total',
+          show: true,
+          aggregate: 'SUM',
+          alias: 'somme',
+          criteria: ['', '> 3'],
+        },
       ],
     };
     const r = await api.post(`${D}/qbe/sql`, { spec });
@@ -145,7 +166,10 @@ describe('Lot 5 — fonctions avancées (SQLite)', () => {
       'SELECT "client"."nom", SUM("commande"."total") AS "somme"\nFROM "client"\nLEFT JOIN "commande" ON "commande"."client_id" = "client"."id"\nWHERE "client"."nom" LIKE \'A%\' OR "commande"."total" > 3\nGROUP BY "client"."nom"\nORDER BY "client"."nom" ASC',
     );
     const run = await api.post('/srv/lite/sql', { sql: r.body.sql, db: 'main' });
-    expect(run.body.results[0].rows).toEqual([['Ana', 30], ['Cy', 5]]);
+    expect(run.body.results[0].rows).toEqual([
+      ['Ana', 30],
+      ['Cy', 5],
+    ]);
     await api.post(`${D}/qbe/searches`, { name: 'ventes', spec });
     expect((await api.get(`${D}/qbe/searches`)).body[0].name).toBe('ventes');
   });
@@ -171,7 +195,10 @@ describe('Lot 5 — fonctions avancées (SQLite)', () => {
 
   it('transformations par colonne', async () => {
     await api.put(`${D}/tables/client/transformations`, {
-      columns: { nom: { transformation: 'text_plain_substring', options: '0,2' }, ville: { transformation: '', options: '' } },
+      columns: {
+        nom: { transformation: 'text_plain_substring', options: '0,2' },
+        ville: { transformation: '', options: '' },
+      },
     });
     expect((await api.get(`${D}/tables/client/transformations`)).body).toEqual({
       nom: { transformation: 'text_plain_substring', options: '0,2' },
@@ -179,10 +206,25 @@ describe('Lot 5 — fonctions avancées (SQLite)', () => {
   });
 
   it('normalisation : vérifie une dépendance puis décompose la table', async () => {
-    const check = await api.post(`${D}/tables/client/normalize`, { action: 'check', determinant: ['cp'], dependents: ['ville'] });
+    const check = await api.post(`${D}/tables/client/normalize`, {
+      action: 'check',
+      determinant: ['cp'],
+      dependents: ['ville'],
+    });
     expect(check.body).toMatchObject({ holds: false, violations: 1 }); // 69000 → Lyon et Paris
-    await api.post('/srv/lite/sql', { sql: "UPDATE client SET ville = 'Lyon' WHERE cp = '69000'", db: 'main' });
-    expect((await api.post(`${D}/tables/client/normalize`, { action: 'check', determinant: ['cp'], dependents: ['ville'] })).body.holds).toBe(true);
+    await api.post('/srv/lite/sql', {
+      sql: "UPDATE client SET ville = 'Lyon' WHERE cp = '69000'",
+      db: 'main',
+    });
+    expect(
+      (
+        await api.post(`${D}/tables/client/normalize`, {
+          action: 'check',
+          determinant: ['cp'],
+          dependents: ['ville'],
+        })
+      ).body.holds,
+    ).toBe(true);
     const dec = await api.post(`${D}/tables/client/normalize`, {
       action: 'decompose',
       newTable: 'code_postal',
@@ -190,8 +232,14 @@ describe('Lot 5 — fonctions avancées (SQLite)', () => {
       dependents: ['ville'],
     });
     expect(dec.status).toBe(200);
-    const rows = await api.post('/srv/lite/sql', { sql: 'SELECT cp, ville FROM code_postal ORDER BY cp', db: 'main' });
-    expect(rows.body.results[0].rows).toEqual([['06000', 'Nice'], ['69000', 'Lyon']]);
+    const rows = await api.post('/srv/lite/sql', {
+      sql: 'SELECT cp, ville FROM code_postal ORDER BY cp',
+      db: 'main',
+    });
+    expect(rows.body.results[0].rows).toEqual([
+      ['06000', 'Nice'],
+      ['69000', 'Lyon'],
+    ]);
     const cols = await api.get('/srv/lite/db/main/tables/client/columns');
     expect(cols.body.columns.map((c: { name: string }) => c.name)).toEqual(['id', 'nom', 'cp']);
   });
@@ -200,7 +248,10 @@ describe('Lot 5 — fonctions avancées (SQLite)', () => {
     const s = await api.get('/setup');
     expect(s.body).toMatchObject({ allowed: true, defaultConfig: true });
     const p = await api.post('/setup/preview', {
-      config: { listen: { host: '0.0.0.0', port: 8080 }, Servers: [{ engine: 'mysql', host: 'db', auth_type: 'cookie' }] },
+      config: {
+        listen: { host: '0.0.0.0', port: 8080 },
+        Servers: [{ engine: 'mysql', host: 'db', auth_type: 'cookie' }],
+      },
     });
     const parsed = JSON.parse(p.body.text);
     expect(parsed.blowfishSecret).toMatch(/^[0-9a-f]{64}$/);

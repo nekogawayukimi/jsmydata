@@ -78,7 +78,9 @@ function SetupForm({ state }: { state: SetupState }) {
     run(async () => {
       const r = await lot5.setupPreview(cfg, format);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([r.text], { type: format === 'json' ? 'application/json' : 'text/yaml' }));
+      a.href = URL.createObjectURL(
+        new Blob([r.text], { type: format === 'json' ? 'application/json' : 'text/yaml' }),
+      );
       a.download = `jsmydata.config.${format === 'json' ? 'json' : 'yaml'}`;
       a.click();
       URL.revokeObjectURL(a.href);
@@ -127,7 +129,11 @@ function SetupForm({ state }: { state: SetupState }) {
                   <td>{i + 1}</td>
                   <td>{x.verbose ?? ''}</td>
                   <td>{x.engine}</td>
-                  <td>{x.engine === 'sqlite' ? String(x.file ?? cfg.SqliteDir ?? '') : `${x.host ?? x.socket ?? ''}${x.port ? `:${x.port}` : ''}`}</td>
+                  <td>
+                    {x.engine === 'sqlite'
+                      ? String(x.file ?? cfg.SqliteDir ?? '')
+                      : `${x.host ?? x.socket ?? ''}${x.port ? `:${x.port}` : ''}`}
+                  </td>
                   <td>{x.auth_type}</td>
                   <td className="row-actions">
                     <button type="button" className="link-button" onClick={() => setEditing(i)}>
@@ -193,10 +199,16 @@ function SetupForm({ state }: { state: SetupState }) {
             <fieldset className="panel">
               <legend>{t('l5.setup.serverN', { n: (editing ?? 0) + 1 })}</legend>
               <Field label={t('l5.setup.verbose')}>
-                <input value={s.verbose ?? ''} onChange={(e) => setS({ verbose: e.target.value || undefined })} />
+                <input
+                  value={s.verbose ?? ''}
+                  onChange={(e) => setS({ verbose: e.target.value || undefined })}
+                />
               </Field>
               <Field label={t('l5.setup.engine')}>
-                <select value={s.engine} onChange={(e) => setS({ engine: e.target.value as ServerCfg['engine'] })}>
+                <select
+                  value={s.engine}
+                  onChange={(e) => setS({ engine: e.target.value as ServerCfg['engine'] })}
+                >
                   <option value="mysql">MySQL / MariaDB</option>
                   <option value="postgres">PostgreSQL</option>
                   <option value="sqlite">SQLite</option>
@@ -209,7 +221,10 @@ function SetupForm({ state }: { state: SetupState }) {
               ) : (
                 <>
                   <Field label={t('l5.setup.host')}>
-                    <input value={s.host ?? ''} onChange={(e) => setS({ host: e.target.value || undefined })} />
+                    <input
+                      value={s.host ?? ''}
+                      onChange={(e) => setS({ host: e.target.value || undefined })}
+                    />
                   </Field>
                   <Field label={t('l5.setup.port')}>
                     <input
@@ -221,15 +236,25 @@ function SetupForm({ state }: { state: SetupState }) {
                     />
                   </Field>
                   <Field label={t('l5.setup.socket')}>
-                    <input value={s.socket ?? ''} onChange={(e) => setS({ socket: e.target.value || undefined })} />
+                    <input
+                      value={s.socket ?? ''}
+                      onChange={(e) => setS({ socket: e.target.value || undefined })}
+                    />
                   </Field>
                   {s.engine === 'postgres' ? (
                     <Field label={t('l5.setup.database')}>
-                      <input value={s.database ?? ''} placeholder="postgres" onChange={(e) => setS({ database: e.target.value || undefined })} />
+                      <input
+                        value={s.database ?? ''}
+                        placeholder="postgres"
+                        onChange={(e) => setS({ database: e.target.value || undefined })}
+                      />
                     </Field>
                   ) : null}
                   <Field label={t('l5.setup.auth')}>
-                    <select value={s.auth_type} onChange={(e) => setS({ auth_type: e.target.value as ServerCfg['auth_type'] })}>
+                    <select
+                      value={s.auth_type}
+                      onChange={(e) => setS({ auth_type: e.target.value as ServerCfg['auth_type'] })}
+                    >
                       <option value="cookie">cookie</option>
                       <option value="config">config</option>
                       <option value="http">http</option>
@@ -237,30 +262,56 @@ function SetupForm({ state }: { state: SetupState }) {
                     </select>
                   </Field>
                   {s.auth_type === 'config' || s.auth_type === 'cookie' ? (
-                    <Field label={t('l5.setup.user')} help={s.auth_type === 'cookie' ? t('l5.setup.userHelp') : undefined}>
-                      <input value={s.user ?? ''} onChange={(e) => setS({ user: e.target.value || undefined })} />
+                    <Field
+                      label={t('l5.setup.user')}
+                      help={s.auth_type === 'cookie' ? t('l5.setup.userHelp') : undefined}
+                    >
+                      <input
+                        value={s.user ?? ''}
+                        onChange={(e) => setS({ user: e.target.value || undefined })}
+                      />
                     </Field>
                   ) : null}
                   {s.auth_type === 'config' ? (
                     <Field label={t('l5.setup.password')}>
-                      <input type="password" autoComplete="new-password" value={s.password ?? ''} onChange={(e) => setS({ password: e.target.value || undefined })} />
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        value={s.password ?? ''}
+                        onChange={(e) => setS({ password: e.target.value || undefined })}
+                      />
                     </Field>
                   ) : null}
                   {s.auth_type === 'signon' ? (
                     <Field label="SignonURL">
-                      <input className="wide-input" value={s.SignonURL ?? ''} onChange={(e) => setS({ SignonURL: e.target.value || undefined })} />
+                      <input
+                        className="wide-input"
+                        value={s.SignonURL ?? ''}
+                        onChange={(e) => setS({ SignonURL: e.target.value || undefined })}
+                      />
                     </Field>
                   ) : null}
                   <Field label={t('l5.setup.onlyDb')} help={t('l5.setup.onlyDbHelp')}>
                     <input
                       value={(s.only_db ?? []).join(', ')}
                       onChange={(e) =>
-                        setS({ only_db: e.target.value.trim() ? e.target.value.split(',').map((x) => x.trim()).filter(Boolean) : undefined })
+                        setS({
+                          only_db: e.target.value.trim()
+                            ? e.target.value
+                                .split(',')
+                                .map((x) => x.trim())
+                                .filter(Boolean)
+                            : undefined,
+                        })
                       }
                     />
                   </Field>
                   <Field label={t('l5.setup.allowRoot')}>
-                    <input type="checkbox" checked={s.AllowRoot !== false} onChange={(e) => setS({ AllowRoot: e.target.checked ? undefined : false })} />
+                    <input
+                      type="checkbox"
+                      checked={s.AllowRoot !== false}
+                      onChange={(e) => setS({ AllowRoot: e.target.checked ? undefined : false })}
+                    />
                   </Field>
                 </>
               )}
@@ -274,7 +325,11 @@ function SetupForm({ state }: { state: SetupState }) {
         <fieldset className="panel">
           <legend>{t('l5.setup.general')}</legend>
           <Field label={t('l5.setup.listenHost')} help={t('l5.setup.listenHelp')}>
-            <input value={listen.host ?? ''} placeholder="127.0.0.1" onChange={(e) => set('listen', { ...listen, host: e.target.value || undefined })} />
+            <input
+              value={listen.host ?? ''}
+              placeholder="127.0.0.1"
+              onChange={(e) => set('listen', { ...listen, host: e.target.value || undefined })}
+            />
           </Field>
           <Field label={t('l5.setup.listenPort')}>
             <input
@@ -282,28 +337,45 @@ function SetupForm({ state }: { state: SetupState }) {
               className="short-input"
               value={listen.port ?? ''}
               placeholder="8080"
-              onChange={(e) => set('listen', { ...listen, port: e.target.value ? Number(e.target.value) : undefined })}
+              onChange={(e) =>
+                set('listen', { ...listen, port: e.target.value ? Number(e.target.value) : undefined })
+              }
             />
           </Field>
           <Field label="TrustProxy" help={t('l5.setup.trustProxyHelp')}>
-            <input type="checkbox" checked={Boolean(cfg.TrustProxy)} onChange={(e) => set('TrustProxy', e.target.checked || undefined)} />
+            <input
+              type="checkbox"
+              checked={Boolean(cfg.TrustProxy)}
+              onChange={(e) => set('TrustProxy', e.target.checked || undefined)}
+            />
           </Field>
           <Field label="DefaultLang">
-            <select value={String(cfg.DefaultLang ?? 'auto')} onChange={(e) => set('DefaultLang', e.target.value === 'auto' ? undefined : e.target.value)}>
+            <select
+              value={String(cfg.DefaultLang ?? 'auto')}
+              onChange={(e) => set('DefaultLang', e.target.value === 'auto' ? undefined : e.target.value)}
+            >
               <option value="auto">auto</option>
               <option value="fr">fr</option>
               <option value="en">en</option>
             </select>
           </Field>
           <Field label="ThemeDefault">
-            <select value={String(cfg.ThemeDefault ?? 'jmd-default')} onChange={(e) => set('ThemeDefault', e.target.value === 'jmd-default' ? undefined : e.target.value)}>
+            <select
+              value={String(cfg.ThemeDefault ?? 'jmd-default')}
+              onChange={(e) =>
+                set('ThemeDefault', e.target.value === 'jmd-default' ? undefined : e.target.value)
+              }
+            >
               {THEMES.map((th) => (
                 <option key={th}>{th}</option>
               ))}
             </select>
           </Field>
           <Field label="ThemeColorMode">
-            <select value={String(cfg.ThemeColorMode ?? 'auto')} onChange={(e) => set('ThemeColorMode', e.target.value === 'auto' ? undefined : e.target.value)}>
+            <select
+              value={String(cfg.ThemeColorMode ?? 'auto')}
+              onChange={(e) => set('ThemeColorMode', e.target.value === 'auto' ? undefined : e.target.value)}
+            >
               <option>auto</option>
               <option>light</option>
               <option>dark</option>
@@ -315,7 +387,9 @@ function SetupForm({ state }: { state: SetupState }) {
               className="short-input"
               value={Number(cfg.LoginCookieValidity ?? '') || ''}
               placeholder="1440"
-              onChange={(e) => set('LoginCookieValidity', e.target.value ? Number(e.target.value) : undefined)}
+              onChange={(e) =>
+                set('LoginCookieValidity', e.target.value ? Number(e.target.value) : undefined)
+              }
             />
           </Field>
           <Field label="MaxRows">
@@ -328,7 +402,11 @@ function SetupForm({ state }: { state: SetupState }) {
             />
           </Field>
           <Field label="AllowArbitraryServer">
-            <input type="checkbox" checked={Boolean(cfg.AllowArbitraryServer)} onChange={(e) => set('AllowArbitraryServer', e.target.checked || undefined)} />
+            <input
+              type="checkbox"
+              checked={Boolean(cfg.AllowArbitraryServer)}
+              onChange={(e) => set('AllowArbitraryServer', e.target.checked || undefined)}
+            />
           </Field>
           <Field label="SqliteDir">
             <input value={String(cfg.SqliteDir ?? '')} onChange={(e) => set('SqliteDir', e.target.value)} />
@@ -347,10 +425,18 @@ function SetupForm({ state }: { state: SetupState }) {
             />
           </Field>
           <Field label="TwoFactorAllowed">
-            <input type="checkbox" checked={cfg.TwoFactorAllowed !== false} onChange={(e) => set('TwoFactorAllowed', e.target.checked ? undefined : false)} />
+            <input
+              type="checkbox"
+              checked={cfg.TwoFactorAllowed !== false}
+              onChange={(e) => set('TwoFactorAllowed', e.target.checked ? undefined : false)}
+            />
           </Field>
           <Field label="SetupEnabled" help={t('l5.setup.setupEnabledHelp')}>
-            <input type="checkbox" checked={Boolean(cfg.SetupEnabled)} onChange={(e) => set('SetupEnabled', e.target.checked || undefined)} />
+            <input
+              type="checkbox"
+              checked={Boolean(cfg.SetupEnabled)}
+              onChange={(e) => set('SetupEnabled', e.target.checked || undefined)}
+            />
           </Field>
         </fieldset>
 
@@ -364,7 +450,10 @@ function SetupForm({ state }: { state: SetupState }) {
             </select>
           </div>
           <div className="form-actions">
-            <button type="button" onClick={() => void run(async () => setPreview(await lot5.setupPreview(cfg, format)))}>
+            <button
+              type="button"
+              onClick={() => void run(async () => setPreview(await lot5.setupPreview(cfg, format)))}
+            >
               {t('l5.setup.display')}
             </button>
             <button type="button" onClick={() => void download()}>

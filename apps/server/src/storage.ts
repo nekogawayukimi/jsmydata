@@ -209,7 +209,8 @@ export class ConfigStorage {
 
   toggleFavorite(owner: string, ref: TableRef, on: boolean): TableRef[] {
     const u = this.user(owner);
-    const same = (x: TableRef) => x.db === ref.db && (x.schema ?? '') === (ref.schema ?? '') && x.table === ref.table;
+    const same = (x: TableRef) =>
+      x.db === ref.db && (x.schema ?? '') === (ref.schema ?? '') && x.table === ref.table;
     u.favorites = u.favorites.filter((x) => !same(x));
     if (on) u.favorites = [...u.favorites, ref].slice(-MAX_FAVORITES);
     this.touch();
@@ -222,8 +223,12 @@ export class ConfigStorage {
 
   addRecent(owner: string, ref: TableRef) {
     const u = this.user(owner);
-    const same = (x: TableRef) => x.db === ref.db && (x.schema ?? '') === (ref.schema ?? '') && x.table === ref.table;
-    u.recent = [{ ...ref, at: new Date().toISOString() }, ...u.recent.filter((x) => !same(x))].slice(0, MAX_RECENT);
+    const same = (x: TableRef) =>
+      x.db === ref.db && (x.schema ?? '') === (ref.schema ?? '') && x.table === ref.table;
+    u.recent = [{ ...ref, at: new Date().toISOString() }, ...u.recent.filter((x) => !same(x))].slice(
+      0,
+      MAX_RECENT,
+    );
     this.touch();
   }
 
@@ -235,7 +240,11 @@ export class ConfigStorage {
     );
   }
 
-  saveBookmark(server: string, owner: string, b: Omit<Bookmark, 'id' | 'owner' | 'createdAt'> & { id?: string }): Bookmark {
+  saveBookmark(
+    server: string,
+    owner: string,
+    b: Omit<Bookmark, 'id' | 'owner' | 'createdAt'> & { id?: string },
+  ): Bookmark {
     const list = (this.data.bookmarks[server] ??= []);
     const existing = b.id ? list.find((x) => x.id === b.id) : undefined;
     if (existing) {
@@ -350,7 +359,12 @@ export class ConfigStorage {
     return [...(this.data.dbs[key]?.tracking?.[table] ?? [])];
   }
 
-  createVersion(key: string, table: string, createSql: string, opts: { ddl: boolean; dml: boolean }): TrackingVersion {
+  createVersion(
+    key: string,
+    table: string,
+    createSql: string,
+    opts: { ddl: boolean; dml: boolean },
+  ): TrackingVersion {
     const d = this.db(key);
     d.tracking ??= {};
     const list = (d.tracking[table] ??= []);
@@ -411,7 +425,8 @@ export class ConfigStorage {
   hasTracking(server: string): boolean {
     const prefix = server + '\u0000';
     return Object.entries(this.data.dbs).some(
-      ([k, d]) => k.startsWith(prefix) && d.tracking && Object.values(d.tracking).some((l) => l.some((v) => v.active)),
+      ([k, d]) =>
+        k.startsWith(prefix) && d.tracking && Object.values(d.tracking).some((l) => l.some((v) => v.active)),
     );
   }
 

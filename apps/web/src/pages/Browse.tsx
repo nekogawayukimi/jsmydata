@@ -28,7 +28,11 @@ function BrowseTable({ db, table, schema }: { db: string; table: string; schema?
   const servers = useServers();
   const qc = useQueryClient();
   const prefs = usePrefs();
-  const [page, setPage] = useState({ offset: 0, count: prefs.MaxRows || servers.data?.maxRows || 25, showAll: false });
+  const [page, setPage] = useState({
+    offset: 0,
+    count: prefs.MaxRows || servers.data?.maxRows || 25,
+    showAll: false,
+  });
   // Tables récentes (panneau de navigation).
   useEffect(() => {
     void lot5

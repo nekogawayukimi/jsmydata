@@ -55,7 +55,10 @@ const transform = z.object({
 });
 
 /** Préférences acceptées (onglet Paramètres) : valeurs simples uniquement. */
-const prefsSchema = z.record(z.string().max(64), z.union([z.string().max(2000), z.number(), z.boolean(), z.null()]));
+const prefsSchema = z.record(
+  z.string().max(64),
+  z.union([z.string().max(2000), z.number(), z.boolean(), z.null()]),
+);
 
 export function featureRoutes(ctx: Context): Router {
   const r = Router();
@@ -69,14 +72,21 @@ export function featureRoutes(ctx: Context): Router {
     const db = String(req.params.db);
     assertDbAllowed(base.server, db);
     const schema = base.e === 'postgres' ? (schemaOf(req.query.schema) ?? 'public') : undefined;
-    return { ...base, db, schema, key: ConfigStorage.dbKey(base.server.id!, db, schema), x: { conn: base.conn, database: db, schema } };
+    return {
+      ...base,
+      db,
+      schema,
+      key: ConfigStorage.dbKey(base.server.id!, db, schema),
+      x: { conn: base.conn, database: db, schema },
+    };
   };
 
   // ------------------------------------------------------------------ préférences
 
   r.get('/srv/:srv/prefs', async (req, res) => {
     const server = ctx.getServer(req, String(req.params.srv));
-    if (!ctx.credentialsFor(req, server)) throw new HttpError(401, 'NOT_LOGGED_IN', 'Non connecté à ce serveur.');
+    if (!ctx.credentialsFor(req, server))
+      throw new HttpError(401, 'NOT_LOGGED_IN', 'Non connecté à ce serveur.');
     const owner = ctx.owner(req, server);
     const tf = ctx.storage?.getTwoFactor(owner);
     res.json({
@@ -100,16 +110,22 @@ export function featureRoutes(ctx: Context): Router {
 
   const twoFactorGuard = (req: Request) => {
     const server = ctx.getServer(req, String(req.params.srv));
-    if (!ctx.config.TwoFactorAllowed) throw new HttpError(403, 'TWOFACTOR_DISABLED', 'Double authentification désactivée.');
+    if (!ctx.config.TwoFactorAllowed)
+      throw new HttpError(403, 'TWOFACTOR_DISABLED', 'Double authentification désactivée.');
     if (server.engine === 'sqlite' || server.auth_type !== 'cookie')
-      throw new HttpError(400, 'TWOFACTOR_UNAVAILABLE', 'Double authentification disponible avec l’authentification « cookie ».');
+      throw new HttpError(
+        400,
+        'TWOFACTOR_UNAVAILABLE',
+        'Double authentification disponible avec l’authentification « cookie ».',
+      );
   };
 
   r.post('/srv/:srv/twofactor/setup', async (req, res) => {
     twoFactorGuard(req);
     const { owner, storage, server } = await srvCtx(req);
     const current = storage.getTwoFactor(owner);
-    if (current?.enabled) throw new HttpError(409, 'TWOFACTOR_ENABLED', 'La double authentification est déjà active.');
+    if (current?.enabled)
+      throw new HttpError(409, 'TWOFACTOR_ENABLED', 'La double authentification est déjà active.');
     const secret = generateSecret();
     storage.setTwoFactor(owner, { secret, enabled: false, createdAt: new Date().toISOString() });
     const user = owner.split('\u0000')[1] ?? '';
@@ -124,7 +140,8 @@ export function featureRoutes(ctx: Context): Router {
     const { code } = z.object({ code: z.string().max(16) }).parse(req.body);
     const tf = storage.getTwoFactor(owner);
     if (!tf) throw new HttpError(400, 'TWOFACTOR_NOT_SETUP', 'Commencez par générer une clé.');
-    if (!verifyTotp(tf.secret, code)) throw new HttpError(400, 'TWOFACTOR_INVALID', 'Code invalide : vérifiez l’heure de votre téléphone.');
+    if (!verifyTotp(tf.secret, code))
+      throw new HttpError(400, 'TWOFACTOR_INVALID', 'Code invalide : vérifiez l’heure de votre téléphone.');
     storage.setTwoFactor(owner, { ...tf, enabled: true });
     res.json({ enabled: true });
   });
@@ -145,7 +162,11 @@ export function featureRoutes(ctx: Context): Router {
   r.get('/srv/:srv/bookmarks', async (req, res) => {
     const { owner, storage, server } = await srvCtx(req);
     const db = typeof req.query.db === 'string' && req.query.db ? req.query.db : undefined;
-    res.json(storage.bookmarks(server.id!, owner, db).map((b) => ({ ...b, mine: b.owner === owner, owner: b.owner.split('\u0000')[1] ?? '' })));
+    res.json(
+      storage
+        .bookmarks(server.id!, owner, db)
+        .map((b) => ({ ...b, mine: b.owner === owner, owner: b.owner.split('\u0000')[1] ?? '' })),
+    );
   });
 
   r.post('/srv/:srv/bookmarks', async (req, res) => {
@@ -170,7 +191,11 @@ export function featureRoutes(ctx: Context): Router {
   r.delete('/srv/:srv/bookmarks/:id', async (req, res) => {
     const { owner, storage, server } = await srvCtx(req);
     if (!storage.deleteBookmark(server.id!, owner, String(req.params.id)))
-      throw new HttpError(404, 'UNKNOWN_BOOKMARK', 'Signet introuvable ou appartenant à un autre utilisateur.');
+      throw new HttpError(
+        404,
+        'UNKNOWN_BOOKMARK',
+        'Signet introuvable ou appartenant à un autre utilisateur.',
+      );
     res.json({ ok: true });
   });
 
@@ -178,7 +203,8 @@ export function featureRoutes(ctx: Context): Router {
 
   r.get('/srv/:srv/favorites', async (req, res) => {
     const server = ctx.getServer(req, String(req.params.srv));
-    if (!ctx.credentialsFor(req, server)) throw new HttpError(401, 'NOT_LOGGED_IN', 'Non connecté à ce serveur.');
+    if (!ctx.credentialsFor(req, server))
+      throw new HttpError(401, 'NOT_LOGGED_IN', 'Non connecté à ce serveur.');
     const owner = ctx.owner(req, server);
     res.json({ favorites: ctx.storage?.favorites(owner) ?? [], recent: ctx.storage?.recent(owner) ?? [] });
   });
@@ -187,7 +213,13 @@ export function featureRoutes(ctx: Context): Router {
     const { owner, storage, server } = await srvCtx(req);
     const body = tableRef.extend({ on: z.boolean() }).parse(req.body);
     assertDbAllowed(server, body.db);
-    res.json({ favorites: storage.toggleFavorite(owner, { db: body.db, schema: body.schema, table: body.table }, body.on) });
+    res.json({
+      favorites: storage.toggleFavorite(
+        owner,
+        { db: body.db, schema: body.schema, table: body.table },
+        body.on,
+      ),
+    });
   });
 
   r.post('/srv/:srv/recent', async (req, res) => {
@@ -211,7 +243,12 @@ export function featureRoutes(ctx: Context): Router {
       out.push({
         name: t.name,
         kind: t.kind,
-        columns: cols.map((c) => ({ name: c.name, type: c.type, primaryKey: c.primaryKey, nullable: c.nullable })),
+        columns: cols.map((c) => ({
+          name: c.name,
+          type: c.type,
+          primaryKey: c.primaryKey,
+          nullable: c.nullable,
+        })),
       });
       if (t.kind === 'table') {
         for (const fk of await conn.listForeignKeys(db, t.name, schema).catch(() => [])) {
@@ -221,7 +258,9 @@ export function featureRoutes(ctx: Context): Router {
             columns: fk.columns,
             refTable: fk.refTable,
             refColumns: fk.refColumns,
-            external: Boolean((fk.refDb && fk.refDb !== db) || (fk.refSchema && schema && fk.refSchema !== schema)),
+            external: Boolean(
+              (fk.refDb && fk.refDb !== db) || (fk.refSchema && schema && fk.refSchema !== schema),
+            ),
             onDelete: fk.onDelete,
             onUpdate: fk.onUpdate,
           });
@@ -237,7 +276,11 @@ export function featureRoutes(ctx: Context): Router {
       .object({
         positions: z.record(
           z.string().max(128),
-          z.object({ x: z.number().min(-1e5).max(1e5), y: z.number().min(-1e5).max(1e5), collapsed: z.boolean().optional() }),
+          z.object({
+            x: z.number().min(-1e5).max(1e5),
+            y: z.number().min(-1e5).max(1e5),
+            collapsed: z.boolean().optional(),
+          }),
         ),
       })
       .parse(req.body);
@@ -354,7 +397,11 @@ export function featureRoutes(ctx: Context): Router {
     const table = String(req.params.table);
     const body = z
       .discriminatedUnion('action', [
-        z.object({ action: z.literal('create'), ddl: z.boolean().default(true), dml: z.boolean().default(true) }),
+        z.object({
+          action: z.literal('create'),
+          ddl: z.boolean().default(true),
+          dml: z.boolean().default(true),
+        }),
         z.object({ action: z.enum(['activate', 'deactivate']), version: z.number().int() }),
       ])
       .parse(req.body);
@@ -377,11 +424,14 @@ export function featureRoutes(ctx: Context): Router {
 
   r.get('/srv/:srv/db/:db/tables/:table/transformations', async (req, res) => {
     const server = ctx.getServer(req, String(req.params.srv));
-    if (!ctx.credentialsFor(req, server)) throw new HttpError(401, 'NOT_LOGGED_IN', 'Non connecté à ce serveur.');
+    if (!ctx.credentialsFor(req, server))
+      throw new HttpError(401, 'NOT_LOGGED_IN', 'Non connecté à ce serveur.');
     const db = String(req.params.db);
     assertDbAllowed(server, db);
     const schema = server.engine === 'postgres' ? (schemaOf(req.query.schema) ?? 'public') : undefined;
-    res.json(ctx.storage?.columnInfo(ConfigStorage.dbKey(server.id!, db, schema), String(req.params.table)) ?? {});
+    res.json(
+      ctx.storage?.columnInfo(ConfigStorage.dbKey(server.id!, db, schema), String(req.params.table)) ?? {},
+    );
   });
 
   r.put('/srv/:srv/db/:db/tables/:table/transformations', async (req, res) => {
@@ -401,7 +451,11 @@ export function featureRoutes(ctx: Context): Router {
     const ref = { db, table: String(req.params.table), schema };
     const body = z
       .discriminatedUnion('action', [
-        z.object({ action: z.literal('check'), determinant: z.array(z.string()).min(1), dependents: z.array(z.string()).min(1) }),
+        z.object({
+          action: z.literal('check'),
+          determinant: z.array(z.string()).min(1),
+          dependents: z.array(z.string()).min(1),
+        }),
         z.object({
           action: z.literal('decompose'),
           newTable: z.string().min(1).max(64),
@@ -413,8 +467,10 @@ export function featureRoutes(ctx: Context): Router {
         z.object({ action: z.literal('primary'), column: z.string().min(1).max(64), preview }),
       ])
       .parse(req.body);
-    if (body.action === 'check') return res.json(await checkDependency(conn, e, ref, body.determinant, body.dependents));
-    if (body.action === 'primary') return res.json(await runAll(x, addPrimaryKeySql(e, ref, body.column), body.preview));
+    if (body.action === 'check')
+      return res.json(await checkDependency(conn, e, ref, body.determinant, body.dependents));
+    if (body.action === 'primary')
+      return res.json(await runAll(x, addPrimaryKeySql(e, ref, body.column), body.preview));
     const { sql, notes } = await decomposeSql(conn, e, ref, body);
     if (body.preview) return res.json({ sql, executed: false, notes });
     // PostgreSQL et SQLite : décomposition atomique.

@@ -146,7 +146,9 @@ function Shortcuts({ server }: { server: SessionServer }) {
               </Link>
             </li>
           ))}
-          {!list.length ? <li className="muted">{open === 'fav' ? t('l5.nav.noFavorites') : t('l5.nav.noRecent')}</li> : null}
+          {!list.length ? (
+            <li className="muted">{open === 'fav' ? t('l5.nav.noFavorites') : t('l5.nav.noRecent')}</li>
+          ) : null}
         </ul>
       ) : null}
     </div>

@@ -55,7 +55,8 @@ export function setupRoutes(ctx: Context): Router {
   /** Masque les secrets ; ils sont repris du fichier actuel si le champ revient masqué. */
   const mask = (raw: Record<string, unknown>) => {
     const out = structuredClone(raw);
-    for (const s of (out.Servers as Record<string, unknown>[] | undefined) ?? []) if (s.password) s.password = MASK;
+    for (const s of (out.Servers as Record<string, unknown>[] | undefined) ?? [])
+      if (s.password) s.password = MASK;
     for (const k of ['blowfishSecret', 'SignonSecret']) if (out[k]) out[k] = MASK;
     return out;
   };
@@ -67,7 +68,9 @@ export function setupRoutes(ctx: Context): Router {
     for (const s of (out.Servers as Record<string, unknown>[] | undefined) ?? []) {
       if (s.password !== MASK) continue;
       const same = cur.find(
-        (c) => (s.id && c.id === s.id) || (c.host === s.host && c.port === s.port && c.user === s.user && c.engine === s.engine),
+        (c) =>
+          (s.id && c.id === s.id) ||
+          (c.host === s.host && c.port === s.port && c.user === s.user && c.engine === s.engine),
       );
       s.password = same?.password;
     }
@@ -83,7 +86,10 @@ export function setupRoutes(ctx: Context): Router {
       const details = parsed.error.issues.map((i) => `${i.path.join('.') || '(racine)'} : ${i.message}`);
       throw new HttpError(400, 'CONFIG_INVALID', `Configuration invalide :\n${details.join('\n')}`);
     }
-    if (!isLoopback(String((clean.listen as { host?: string } | undefined)?.host ?? '127.0.0.1')) && !clean.blowfishSecret)
+    if (
+      !isLoopback(String((clean.listen as { host?: string } | undefined)?.host ?? '127.0.0.1')) &&
+      !clean.blowfishSecret
+    )
       clean.blowfishSecret = randomBytes(32).toString('hex');
     return clean;
   };
@@ -100,12 +106,21 @@ export function setupRoutes(ctx: Context): Router {
       defaultConfig: ctx.defaultConfig,
       config: mask(readRaw()),
       detected: ctx.defaultConfig
-        ? ctx.servers.map((s) => ({ verbose: s.verbose, engine: s.engine, host: s.host, port: s.port, socket: s.socket }))
+        ? ctx.servers.map((s) => ({
+            verbose: s.verbose,
+            engine: s.engine,
+            host: s.host,
+            port: s.port,
+            socket: s.socket,
+          }))
         : [],
     });
   });
 
-  const bodySchema = z.object({ config: z.record(z.string(), z.unknown()), format: z.enum(['json', 'yaml']).default('json') });
+  const bodySchema = z.object({
+    config: z.record(z.string(), z.unknown()),
+    format: z.enum(['json', 'yaml']).default('json'),
+  });
 
   r.post('/setup/preview', (req, res) => {
     guard(req);
@@ -113,7 +128,10 @@ export function setupRoutes(ctx: Context): Router {
     const clean = validate(unmask(config));
     const text = format === 'yaml' ? toYaml(clean) : JSON.stringify(clean, null, 2) + '\n';
     // L'aperçu affiché masque les mots de passe ; le téléchargement les contient.
-    res.json({ text, masked: format === 'yaml' ? toYaml(mask(clean)) : JSON.stringify(mask(clean), null, 2) + '\n' });
+    res.json({
+      text,
+      masked: format === 'yaml' ? toYaml(mask(clean)) : JSON.stringify(mask(clean), null, 2) + '\n',
+    });
   });
 
   r.post('/setup/save', (req, res) => {
@@ -121,7 +139,12 @@ export function setupRoutes(ctx: Context): Router {
     const { config } = bodySchema.parse(req.body);
     const clean = validate(unmask(config));
     const f = targetFile();
-    if (!writable(f)) throw new HttpError(403, 'NOT_WRITABLE', `Impossible d’écrire ${f} : téléchargez le fichier et copiez-le vous-même.`);
+    if (!writable(f))
+      throw new HttpError(
+        403,
+        'NOT_WRITABLE',
+        `Impossible d’écrire ${f} : téléchargez le fichier et copiez-le vous-même.`,
+      );
     const text = /\.ya?ml$/i.test(f) ? toYaml(clean) : JSON.stringify(clean, null, 2) + '\n';
     if (existsSync(f)) renameSync(f, `${f}.bak`);
     writeFileSync(f, text, { mode: 0o600 });

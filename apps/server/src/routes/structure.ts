@@ -189,7 +189,11 @@ export type Exec = { conn: Connection; database?: string; schema?: string };
  * Exécute une suite d'instructions de structure, ou la renvoie sans l'exécuter (aperçu).
  * L'instruction fautive est jointe à l'erreur, comme phpMyAdmin affiche « Requête SQL : … ».
  */
-export async function runAll(x: Exec, sql: string[], previewOnly: boolean | undefined): Promise<StructureResponse> {
+export async function runAll(
+  x: Exec,
+  sql: string[],
+  previewOnly: boolean | undefined,
+): Promise<StructureResponse> {
   if (previewOnly) return { sql, executed: false };
   for (const stmt of sql) {
     try {

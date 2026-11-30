@@ -41,7 +41,9 @@ export function RoutinesPage() {
   const qc = useQueryClient();
   const key = ['l5', srv, 'routines', db, schema ?? ''];
   const q = useQuery({ queryKey: key, queryFn: () => lot5.routines(srv, db, schema) });
-  const [edit, setEdit] = useState<{ form: RoutineForm; replace?: { id: string; kind: string } } | null>(null);
+  const [edit, setEdit] = useState<{ form: RoutineForm; replace?: { id: string; kind: string } } | null>(
+    null,
+  );
   const [exec, setExec] = useState<RoutineInfo | null>(null);
   const [shown, setShown] = useState<{ name: string; sql: string } | null>(null);
   const [sel, setSel] = useState<string[]>([]);
@@ -116,10 +118,13 @@ export function RoutinesPage() {
                     type="button"
                     className="link-button"
                     onClick={() =>
-                      void action.run(() => lot5.dropRoutines(srv, db, [{ id: r.id, kind: r.kind }], schema), {
-                        confirm: t('l5.routines.confirmDrop', { name: r.name }),
-                        onDone: reload,
-                      })
+                      void action.run(
+                        () => lot5.dropRoutines(srv, db, [{ id: r.id, kind: r.kind }], schema),
+                        {
+                          confirm: t('l5.routines.confirmDrop', { name: r.name }),
+                          onDone: reload,
+                        },
+                      )
                     }
                   >
                     {t('l5.common.drop')}
@@ -149,7 +154,10 @@ export function RoutinesPage() {
                     (q.data ?? []).filter((r) => sel.includes(r.id)).map((r) => ({ id: r.id, kind: r.kind })),
                     schema,
                   ),
-                { confirm: t('l5.common.confirmDropSelected', { count: sel.length }), onDone: () => (setSel([]), reload()) },
+                {
+                  confirm: t('l5.common.confirmDropSelected', { count: sel.length }),
+                  onDone: () => (setSel([]), reload()),
+                },
               )
             }
           >
@@ -188,12 +196,16 @@ function RoutineEditor({
   const { srv, db, schema, engine } = usePlace();
   const [f, setF] = useState<RoutineForm>(initial);
   const set = (patch: Partial<RoutineForm>) => setF((x) => ({ ...x, ...patch }));
-  const saver = useSaveWithPreview((preview) => lot5.saveRoutine(srv, db, { form: f, replace, preview }, schema), onDone);
+  const saver = useSaveWithPreview(
+    (preview) => lot5.saveRoutine(srv, db, { form: f, replace, preview }, schema),
+    onDone,
+  );
   const my = engine === 'mysql';
   return (
     <section className="admin-page">
       <h2>
-        <Icon name="doc" /> {replace ? t('l5.routines.editTitle', { name: replace.id }) : t('l5.routines.add')}
+        <Icon name="doc" />{' '}
+        {replace ? t('l5.routines.editTitle', { name: replace.id }) : t('l5.routines.add')}
       </h2>
       <form
         onSubmit={(e: FormEvent) => {
@@ -250,7 +262,9 @@ function RoutineEditor({
                         aria-label={t('l5.common.name')}
                         value={p.name}
                         onChange={(e) =>
-                          set({ params: f.params.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })
+                          set({
+                            params: f.params.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)),
+                          })
                         }
                       />
                     </td>
@@ -260,7 +274,9 @@ function RoutineEditor({
                         value={p.type}
                         placeholder={my ? 'INT, VARCHAR(255)…' : 'integer, text…'}
                         onChange={(e) =>
-                          set({ params: f.params.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)) })
+                          set({
+                            params: f.params.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)),
+                          })
                         }
                       />
                     </td>
@@ -279,7 +295,9 @@ function RoutineEditor({
             </table>
             <button
               type="button"
-              onClick={() => set({ params: [...f.params, { mode: 'IN', name: '', type: my ? 'INT' : 'integer' }] })}
+              onClick={() =>
+                set({ params: [...f.params, { mode: 'IN', name: '', type: my ? 'INT' : 'integer' }] })
+              }
             >
               {t('l5.routines.addParam')}
             </button>
@@ -302,13 +320,20 @@ function RoutineEditor({
           {my ? (
             <>
               <Field label={t('l5.routines.deterministic')}>
-                <input type="checkbox" checked={Boolean(f.deterministic)} onChange={(e) => set({ deterministic: e.target.checked })} />
+                <input
+                  type="checkbox"
+                  checked={Boolean(f.deterministic)}
+                  onChange={(e) => set({ deterministic: e.target.checked })}
+                />
               </Field>
               <Field label={t('l5.common.definer')} help={t('l5.common.definerHelp')}>
                 <input value={f.definer ?? ''} onChange={(e) => set({ definer: e.target.value })} />
               </Field>
               <Field label={t('l5.routines.dataAccess')}>
-                <select value={f.dataAccess} onChange={(e) => set({ dataAccess: e.target.value as RoutineForm['dataAccess'] })}>
+                <select
+                  value={f.dataAccess}
+                  onChange={(e) => set({ dataAccess: e.target.value as RoutineForm['dataAccess'] })}
+                >
                   {['CONTAINS SQL', 'NO SQL', 'READS SQL DATA', 'MODIFIES SQL DATA'].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
@@ -322,7 +347,10 @@ function RoutineEditor({
               </Field>
               {f.kind === 'FUNCTION' ? (
                 <Field label={t('l5.routines.volatility')}>
-                  <select value={f.volatility} onChange={(e) => set({ volatility: e.target.value as RoutineForm['volatility'] })}>
+                  <select
+                    value={f.volatility}
+                    onChange={(e) => set({ volatility: e.target.value as RoutineForm['volatility'] })}
+                  >
                     {['VOLATILE', 'STABLE', 'IMMUTABLE'].map((x) => (
                       <option key={x}>{x}</option>
                     ))}
@@ -332,22 +360,28 @@ function RoutineEditor({
             </>
           )}
           <Field label={t('l5.routines.security')}>
-            <select value={f.security} onChange={(e) => set({ security: e.target.value as RoutineForm['security'] })}>
+            <select
+              value={f.security}
+              onChange={(e) => set({ security: e.target.value as RoutineForm['security'] })}
+            >
               <option>DEFINER</option>
               <option>INVOKER</option>
             </select>
           </Field>
           <Field label={t('l5.common.comment')}>
-            <input className="wide-input" value={f.comment ?? ''} onChange={(e) => set({ comment: e.target.value })} />
+            <input
+              className="wide-input"
+              value={f.comment ?? ''}
+              onChange={(e) => set({ comment: e.target.value })}
+            />
           </Field>
         </fieldset>
         {saver.feedback}
-        <div className="form-actions">
+        {saver.buttons(
           <button type="button" onClick={onDone}>
             {t('l5.common.cancel')}
-          </button>
-        </div>
-        {saver.buttons}
+          </button>,
+        )}
       </form>
     </section>
   );
@@ -427,7 +461,9 @@ function RoutineExecute({ routine, onBack }: { routine: RoutineInfo; onBack: () 
                 {(r.rows ?? []).map((row, j) => (
                   <tr key={j}>
                     {row.map((c, k) => (
-                      <td key={k}>{c === null ? <i>NULL</i> : typeof c === 'object' ? JSON.stringify(c) : String(c)}</td>
+                      <td key={k}>
+                        {c === null ? <i>NULL</i> : typeof c === 'object' ? JSON.stringify(c) : String(c)}
+                      </td>
                     ))}
                   </tr>
                 ))}
@@ -444,7 +480,23 @@ function RoutineExecute({ routine, onBack }: { routine: RoutineInfo; onBack: () 
 
 // =================================================================== Événements
 
-const INTERVALS = ['YEAR', 'QUARTER', 'MONTH', 'DAY', 'HOUR', 'MINUTE', 'WEEK', 'SECOND', 'YEAR_MONTH', 'DAY_HOUR', 'DAY_MINUTE', 'DAY_SECOND', 'HOUR_MINUTE', 'HOUR_SECOND', 'MINUTE_SECOND'];
+const INTERVALS = [
+  'YEAR',
+  'QUARTER',
+  'MONTH',
+  'DAY',
+  'HOUR',
+  'MINUTE',
+  'WEEK',
+  'SECOND',
+  'YEAR_MONTH',
+  'DAY_HOUR',
+  'DAY_MINUTE',
+  'DAY_SECOND',
+  'HOUR_MINUTE',
+  'HOUR_SECOND',
+  'MINUTE_SECOND',
+];
 const emptyEvent = (): EventForm => ({
   name: '',
   status: 'ENABLED',
@@ -473,7 +525,10 @@ export function EventsPage() {
   const reload = () => void qc.invalidateQueries({ queryKey: key });
   const sched = q.data?.scheduler;
 
-  if (edit) return <EventEditor initial={edit.form} replace={edit.replace} onDone={() => (setEdit(null), reload())} />;
+  if (edit)
+    return (
+      <EventEditor initial={edit.form} replace={edit.replace} onDone={() => (setEdit(null), reload())} />
+    );
 
   return (
     <section className="admin-page">
@@ -485,12 +540,15 @@ export function EventsPage() {
       {action.feedback}
       {sched ? (
         <p>
-          {t('l5.events.scheduler')} <strong>{sched === 'ON' ? t('l5.common.on') : sched === 'OFF' ? t('l5.common.off') : sched}</strong>{' '}
+          {t('l5.events.scheduler')}{' '}
+          <strong>{sched === 'ON' ? t('l5.common.on') : sched === 'OFF' ? t('l5.common.off') : sched}</strong>{' '}
           {sched === 'ON' || sched === 'OFF' ? (
             <button
               type="button"
               className="link-button"
-              onClick={() => void action.run(() => lot5.scheduler(srv, db, sched !== 'ON'), { onDone: reload })}
+              onClick={() =>
+                void action.run(() => lot5.scheduler(srv, db, sched !== 'ON'), { onDone: reload })
+              }
             >
               {sched === 'ON' ? t('l5.events.turnOff') : t('l5.events.turnOn')}
             </button>
@@ -513,14 +571,18 @@ export function EventsPage() {
                   <button
                     type="button"
                     className="link-button"
-                    onClick={() => void lot5.event(srv, db, r.name).then((d) => setEdit({ form: d.form, replace: r.name }))}
+                    onClick={() =>
+                      void lot5.event(srv, db, r.name).then((d) => setEdit({ form: d.form, replace: r.name }))
+                    }
                   >
                     {t('l5.common.edit')}
                   </button>
                   <button
                     type="button"
                     className="link-button"
-                    onClick={() => void lot5.event(srv, db, r.name).then((d) => setShown({ name: r.name, sql: d.create }))}
+                    onClick={() =>
+                      void lot5.event(srv, db, r.name).then((d) => setShown({ name: r.name, sql: d.create }))
+                    }
                   >
                     {t('l5.common.export')}
                   </button>
@@ -565,13 +627,29 @@ export function EventsPage() {
   );
 }
 
-function EventEditor({ initial, replace, onDone }: { initial: EventForm; replace?: string; onDone: () => void }) {
+function EventEditor({
+  initial,
+  replace,
+  onDone,
+}: {
+  initial: EventForm;
+  replace?: string;
+  onDone: () => void;
+}) {
   const { t } = useTranslation();
   const { srv, db } = usePlace();
   const [f, setF] = useState<EventForm>(initial);
   const set = (patch: Partial<EventForm>) => setF((x) => ({ ...x, ...patch }));
-  const clean = () => ({ ...f, executeAt: f.executeAt || undefined, starts: f.starts || undefined, ends: f.ends || undefined });
-  const saver = useSaveWithPreview((preview) => lot5.saveEvent(srv, db, { form: clean(), replace, preview }), onDone);
+  const clean = () => ({
+    ...f,
+    executeAt: f.executeAt || undefined,
+    starts: f.starts || undefined,
+    ends: f.ends || undefined,
+  });
+  const saver = useSaveWithPreview(
+    (preview) => lot5.saveEvent(srv, db, { form: clean(), replace, preview }),
+    onDone,
+  );
   return (
     <section className="admin-page">
       <h2>
@@ -598,7 +676,12 @@ function EventEditor({ initial, replace, onDone }: { initial: EventForm; replace
           </Field>
           {f.type === 'ONE TIME' ? (
             <Field label={t('l5.events.executeAt')}>
-              <input type="datetime-local" step={1} value={f.executeAt ?? ''} onChange={(e) => set({ executeAt: e.target.value })} />
+              <input
+                type="datetime-local"
+                step={1}
+                value={f.executeAt ?? ''}
+                onChange={(e) => set({ executeAt: e.target.value })}
+              />
             </Field>
           ) : (
             <>
@@ -610,17 +693,31 @@ function EventEditor({ initial, replace, onDone }: { initial: EventForm; replace
                   value={f.intervalValue ?? ''}
                   onChange={(e) => set({ intervalValue: e.target.value })}
                 />
-                <select aria-label={t('l5.events.unit')} value={f.intervalField} onChange={(e) => set({ intervalField: e.target.value })}>
+                <select
+                  aria-label={t('l5.events.unit')}
+                  value={f.intervalField}
+                  onChange={(e) => set({ intervalField: e.target.value })}
+                >
                   {INTERVALS.map((x) => (
                     <option key={x}>{x}</option>
                   ))}
                 </select>
               </div>
               <Field label={t('l5.events.starts')}>
-                <input type="datetime-local" step={1} value={f.starts ?? ''} onChange={(e) => set({ starts: e.target.value })} />
+                <input
+                  type="datetime-local"
+                  step={1}
+                  value={f.starts ?? ''}
+                  onChange={(e) => set({ starts: e.target.value })}
+                />
               </Field>
               <Field label={t('l5.events.ends')}>
-                <input type="datetime-local" step={1} value={f.ends ?? ''} onChange={(e) => set({ ends: e.target.value })} />
+                <input
+                  type="datetime-local"
+                  step={1}
+                  value={f.ends ?? ''}
+                  onChange={(e) => set({ ends: e.target.value })}
+                />
               </Field>
             </>
           )}
@@ -635,22 +732,29 @@ function EventEditor({ initial, replace, onDone }: { initial: EventForm; replace
             />
           </Field>
           <Field label={t('l5.events.preserve')}>
-            <input type="checkbox" checked={f.preserve} onChange={(e) => set({ preserve: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={f.preserve}
+              onChange={(e) => set({ preserve: e.target.checked })}
+            />
           </Field>
           <Field label={t('l5.common.definer')} help={t('l5.common.definerHelp')}>
             <input value={f.definer ?? ''} onChange={(e) => set({ definer: e.target.value })} />
           </Field>
           <Field label={t('l5.common.comment')}>
-            <input className="wide-input" value={f.comment ?? ''} onChange={(e) => set({ comment: e.target.value })} />
+            <input
+              className="wide-input"
+              value={f.comment ?? ''}
+              onChange={(e) => set({ comment: e.target.value })}
+            />
           </Field>
         </fieldset>
         {saver.feedback}
-        <div className="form-actions">
+        {saver.buttons(
           <button type="button" onClick={onDone}>
             {t('l5.common.cancel')}
-          </button>
-        </div>
-        {saver.buttons}
+          </button>,
+        )}
       </form>
     </section>
   );
@@ -665,7 +769,9 @@ export function TriggersPage() {
   const qc = useQueryClient();
   const key = ['l5', srv, 'triggers', db, schema ?? '', table ?? ''];
   const q = useQuery({ queryKey: key, queryFn: () => lot5.triggers(srv, db, schema, table) });
-  const [edit, setEdit] = useState<{ form: TriggerForm; replace?: { name: string; table: string } } | null>(null);
+  const [edit, setEdit] = useState<{ form: TriggerForm; replace?: { name: string; table: string } } | null>(
+    null,
+  );
   const [shown, setShown] = useState<{ name: string; sql: string } | null>(null);
   const action = useAdminAction();
   const reload = () => void qc.invalidateQueries({ queryKey: key });
@@ -717,7 +823,9 @@ export function TriggersPage() {
                     type="button"
                     className="link-button"
                     onClick={() =>
-                      void lot5.trigger(srv, db, r.name, schema).then((d) => setEdit({ form: d.form, replace: { name: r.name, table: r.table } }))
+                      void lot5
+                        .trigger(srv, db, r.name, schema)
+                        .then((d) => setEdit({ form: d.form, replace: { name: r.name, table: r.table } }))
                     }
                   >
                     {t('l5.common.edit')}
@@ -725,7 +833,11 @@ export function TriggersPage() {
                   <button
                     type="button"
                     className="link-button"
-                    onClick={() => void lot5.trigger(srv, db, r.name, schema).then((d) => setShown({ name: r.name, sql: d.create }))}
+                    onClick={() =>
+                      void lot5
+                        .trigger(srv, db, r.name, schema)
+                        .then((d) => setShown({ name: r.name, sql: d.create }))
+                    }
                   >
                     {t('l5.common.export')}
                   </button>
@@ -734,7 +846,10 @@ export function TriggersPage() {
                       type="button"
                       className="link-button"
                       onClick={() =>
-                        void action.run(() => lot5.toggleTrigger(srv, db, r.name, r.table, !r.enabled, schema), { onDone: reload })
+                        void action.run(
+                          () => lot5.toggleTrigger(srv, db, r.name, r.table, !r.enabled, schema),
+                          { onDone: reload },
+                        )
                       }
                     >
                       {r.enabled ? t('l5.triggers.disable') : t('l5.triggers.enable')}
@@ -744,10 +859,13 @@ export function TriggersPage() {
                     type="button"
                     className="link-button"
                     onClick={() =>
-                      void action.run(() => lot5.dropTriggers(srv, db, [{ name: r.name, table: r.table }], schema), {
-                        confirm: t('l5.triggers.confirmDrop', { name: r.name }),
-                        onDone: reload,
-                      })
+                      void action.run(
+                        () => lot5.dropTriggers(srv, db, [{ name: r.name, table: r.table }], schema),
+                        {
+                          confirm: t('l5.triggers.confirmDrop', { name: r.name }),
+                          onDone: reload,
+                        },
+                      )
                     }
                   >
                     {t('l5.common.drop')}
@@ -758,7 +876,13 @@ export function TriggersPage() {
             { key: 'timing', label: t('l5.triggers.time') },
             { key: 'event', label: t('l5.triggers.event') },
             ...(engine === 'postgres'
-              ? [{ key: 'enabled', label: t('l5.events.status'), render: (r: TriggerInfo) => (r.enabled ? t('l5.common.on') : t('l5.common.off')) }]
+              ? [
+                  {
+                    key: 'enabled',
+                    label: t('l5.events.status'),
+                    render: (r: TriggerInfo) => (r.enabled ? t('l5.common.on') : t('l5.common.off')),
+                  },
+                ]
               : []),
             ...(engine === 'mysql' ? [{ key: 'definer', label: t('l5.common.definer') }] : []),
           ]}
@@ -797,7 +921,10 @@ function TriggerEditor({
   const { srv, db, schema, engine } = usePlace();
   const [f, setF] = useState<TriggerForm>(initial);
   const set = (patch: Partial<TriggerForm>) => setF((x) => ({ ...x, ...patch }));
-  const tables = useQuery({ queryKey: ['nav', srv, 'tables', db, schema ?? ''], queryFn: () => api.tables(srv, db, schema) });
+  const tables = useQuery({
+    queryKey: ['nav', srv, 'tables', db, schema ?? ''],
+    queryFn: () => api.tables(srv, db, schema),
+  });
   const columns = useQuery({
     queryKey: ['nav', srv, 'columns', db, schema ?? '', f.table],
     queryFn: () => api.columns(srv, db, f.table, schema),
@@ -808,17 +935,29 @@ function TriggerEditor({
       lot5.saveTrigger(
         srv,
         db,
-        { form: { ...f, columns: f.columns?.length ? f.columns : undefined, when: f.when || undefined, definer: f.definer || undefined }, replace, preview },
+        {
+          form: {
+            ...f,
+            columns: f.columns?.length ? f.columns : undefined,
+            when: f.when || undefined,
+            definer: f.definer || undefined,
+          },
+          replace,
+          preview,
+        },
         schema,
       ),
     onDone,
   );
   const multi = engine === 'postgres';
-  const events: TriggerForm['events'] = multi ? ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] : ['INSERT', 'UPDATE', 'DELETE'];
+  const events: TriggerForm['events'] = multi
+    ? ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']
+    : ['INSERT', 'UPDATE', 'DELETE'];
   return (
     <section className="admin-page">
       <h2>
-        <Icon name="doc" /> {replace ? t('l5.triggers.editTitle', { name: replace.name }) : t('l5.triggers.add')}
+        <Icon name="doc" />{' '}
+        {replace ? t('l5.triggers.editTitle', { name: replace.name }) : t('l5.triggers.add')}
       </h2>
       <form onSubmit={(e) => (e.preventDefault(), saver.submit())}>
         <fieldset className="panel">
@@ -835,7 +974,10 @@ function TriggerEditor({
             </select>
           </Field>
           <Field label={t('l5.triggers.time')}>
-            <select value={f.timing} onChange={(e) => set({ timing: e.target.value as TriggerForm['timing'] })}>
+            <select
+              value={f.timing}
+              onChange={(e) => set({ timing: e.target.value as TriggerForm['timing'] })}
+            >
               <option>BEFORE</option>
               <option>AFTER</option>
               {engine !== 'mysql' ? <option>INSTEAD OF</option> : null}
@@ -849,7 +991,9 @@ function TriggerEditor({
                   <input
                     type="checkbox"
                     checked={f.events.includes(ev)}
-                    onChange={(e) => set({ events: e.target.checked ? [...f.events, ev] : f.events.filter((x) => x !== ev) })}
+                    onChange={(e) =>
+                      set({ events: e.target.checked ? [...f.events, ev] : f.events.filter((x) => x !== ev) })
+                    }
                   />
                   {ev}
                 </label>
@@ -875,7 +1019,11 @@ function TriggerEditor({
                     type="checkbox"
                     checked={(f.columns ?? []).includes(c.name)}
                     onChange={(e) =>
-                      set({ columns: e.target.checked ? [...(f.columns ?? []), c.name] : (f.columns ?? []).filter((x) => x !== c.name) })
+                      set({
+                        columns: e.target.checked
+                          ? [...(f.columns ?? []), c.name]
+                          : (f.columns ?? []).filter((x) => x !== c.name),
+                      })
                     }
                   />
                   {c.name}
@@ -885,7 +1033,10 @@ function TriggerEditor({
           ) : null}
           {engine === 'postgres' ? (
             <Field label={t('l5.triggers.forEach')}>
-              <select value={f.forEach} onChange={(e) => set({ forEach: e.target.value as TriggerForm['forEach'] })}>
+              <select
+                value={f.forEach}
+                onChange={(e) => set({ forEach: e.target.value as TriggerForm['forEach'] })}
+              >
                 <option>ROW</option>
                 <option>STATEMENT</option>
               </select>
@@ -893,12 +1044,22 @@ function TriggerEditor({
           ) : null}
           {engine !== 'mysql' ? (
             <Field label="WHEN">
-              <input className="wide-input" value={f.when ?? ''} onChange={(e) => set({ when: e.target.value })} placeholder="NEW.col > 0" />
+              <input
+                className="wide-input"
+                value={f.when ?? ''}
+                onChange={(e) => set({ when: e.target.value })}
+                placeholder="NEW.col > 0"
+              />
             </Field>
           ) : null}
           {engine === 'postgres' ? (
             <Field label={t('l5.triggers.function')} help={t('l5.triggers.functionHelp')}>
-              <input list="trigger-functions" required value={f.body} onChange={(e) => set({ body: e.target.value })} />
+              <input
+                list="trigger-functions"
+                required
+                value={f.body}
+                onChange={(e) => set({ body: e.target.value })}
+              />
               <datalist id="trigger-functions">
                 {(functions ?? []).map((fn) => (
                   <option key={fn} value={fn} />
@@ -925,12 +1086,11 @@ function TriggerEditor({
           ) : null}
         </fieldset>
         {saver.feedback}
-        <div className="form-actions">
+        {saver.buttons(
           <button type="button" onClick={onDone}>
             {t('l5.common.cancel')}
-          </button>
-        </div>
-        {saver.buttons}
+          </button>,
+        )}
       </form>
     </section>
   );
@@ -945,7 +1105,11 @@ export function PartitionsPanel() {
   const { srv, db, schema, table, engine } = usePlace();
   const qc = useQueryClient();
   const key = ['l5', srv, 'partitions', db, schema ?? '', table ?? ''];
-  const q = useQuery({ queryKey: key, queryFn: () => lot5.partitions(srv, db, table!, schema), enabled: Boolean(table) });
+  const q = useQuery({
+    queryKey: key,
+    queryFn: () => lot5.partitions(srv, db, table!, schema),
+    enabled: Boolean(table),
+  });
   const action = useAdminAction();
   const [sel, setSel] = useState<string[]>([]);
   const [form, setForm] = useState<PartitioningForm | null>(null);
@@ -991,7 +1155,11 @@ export function PartitionsPanel() {
                       type="checkbox"
                       aria-label={p.name}
                       checked={sel.includes(p.name)}
-                      onChange={(e) => setSel(e.target.checked ? [...new Set([...sel, p.name])] : sel.filter((x) => x !== p.name))}
+                      onChange={(e) =>
+                        setSel(
+                          e.target.checked ? [...new Set([...sel, p.name])] : sel.filter((x) => x !== p.name),
+                        )
+                      }
                     />
                   </td>
                   <td>
@@ -1010,7 +1178,10 @@ export function PartitionsPanel() {
           </table>
           <div className="grid-bulk">
             <span>{t('l5.partitions.withSelected')}</span>
-            {(engine === 'mysql' ? ACTIONS : (['ANALYZE', 'REBUILD', 'TRUNCATE', 'DETACH', 'DROP'] as const)).map((a) => (
+            {(engine === 'mysql'
+              ? ACTIONS
+              : (['ANALYZE', 'REBUILD', 'TRUNCATE', 'DETACH', 'DROP'] as const)
+            ).map((a) => (
               <button
                 key={a}
                 type="button"
@@ -1018,7 +1189,9 @@ export function PartitionsPanel() {
                 onClick={() =>
                   run(
                     { action: a, partitions: sel },
-                    ['TRUNCATE', 'DROP', 'DETACH'].includes(a) ? t('l5.partitions.confirm', { action: a, list: sel.join(', ') }) : undefined,
+                    ['TRUNCATE', 'DROP', 'DETACH'].includes(a)
+                      ? t('l5.partitions.confirm', { action: a, list: sel.join(', ') })
+                      : undefined,
                   )
                 }
               >
@@ -1061,7 +1234,11 @@ export function PartitionsPanel() {
               <Icon name="plus" /> {t('l5.partitions.add')}
             </button>
             {engine === 'mysql' ? (
-              <button type="button" className="link-button" onClick={() => run({ action: 'REMOVE' }, t('l5.partitions.confirmRemove'))}>
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => run({ action: 'REMOVE' }, t('l5.partitions.confirmRemove'))}
+              >
                 {t('l5.partitions.remove')}
               </button>
             ) : null}
@@ -1075,7 +1252,9 @@ export function PartitionsPanel() {
               <button
                 type="button"
                 className="link-button"
-                onClick={() => setForm({ method: 'RANGE', expression: '', partitions: [{ name: 'p0', values: '' }] })}
+                onClick={() =>
+                  setForm({ method: 'RANGE', expression: '', partitions: [{ name: 'p0', values: '' }] })
+                }
               >
                 {t('l5.partitions.partition')}
               </button>
@@ -1092,7 +1271,13 @@ export function PartitionsPanel() {
           onChange={setForm}
           onCancel={() => setForm(null)}
           onSubmit={(preview) =>
-            lot5.partitionAction(srv, db, table!, { action: d.partitioned ? 'ADD' : 'PARTITION', form, preview }, schema)
+            lot5.partitionAction(
+              srv,
+              db,
+              table!,
+              { action: d.partitioned ? 'ADD' : 'PARTITION', form, preview },
+              schema,
+            )
           }
           onDone={() => (setForm(null), reload())}
         />
@@ -1120,27 +1305,54 @@ function PartitioningEditor(props: {
       {engine === 'mysql' && !props.adding ? (
         <>
           <Field label={t('l5.partitions.method')}>
-            <select value={f.method} onChange={(e) => set({ method: e.target.value as PartitioningForm['method'] })}>
-              {['RANGE', 'LIST', 'HASH', 'KEY', 'RANGE COLUMNS', 'LIST COLUMNS', 'LINEAR HASH', 'LINEAR KEY'].map((m) => (
+            <select
+              value={f.method}
+              onChange={(e) => set({ method: e.target.value as PartitioningForm['method'] })}
+            >
+              {[
+                'RANGE',
+                'LIST',
+                'HASH',
+                'KEY',
+                'RANGE COLUMNS',
+                'LIST COLUMNS',
+                'LINEAR HASH',
+                'LINEAR KEY',
+              ].map((m) => (
                 <option key={m}>{m}</option>
               ))}
             </select>
           </Field>
           <Field label={t('l5.partitions.expression')} help={t('l5.partitions.expressionHelp')}>
-            <input className="wide-input" value={f.expression} onChange={(e) => set({ expression: e.target.value })} />
+            <input
+              className="wide-input"
+              value={f.expression}
+              onChange={(e) => set({ expression: e.target.value })}
+            />
           </Field>
         </>
       ) : null}
       {hash && engine === 'mysql' ? (
         <Field label={t('l5.partitions.count')}>
-          <input type="number" min={1} value={f.count ?? 2} onChange={(e) => set({ count: Number(e.target.value) })} />
+          <input
+            type="number"
+            min={1}
+            value={f.count ?? 2}
+            onChange={(e) => set({ count: Number(e.target.value) })}
+          />
         </Field>
       ) : (
         <table className="data">
           <thead>
             <tr>
               <th>{t('l5.common.name')}</th>
-              <th>{engine === 'postgres' ? t('l5.partitions.bound') : f.method.startsWith('RANGE') ? 'VALUES LESS THAN' : 'VALUES IN'}</th>
+              <th>
+                {engine === 'postgres'
+                  ? t('l5.partitions.bound')
+                  : f.method.startsWith('RANGE')
+                    ? 'VALUES LESS THAN'
+                    : 'VALUES IN'}
+              </th>
               <th />
             </tr>
           </thead>
@@ -1151,20 +1363,42 @@ function PartitioningEditor(props: {
                   <input
                     aria-label={t('l5.common.name')}
                     value={p.name}
-                    onChange={(e) => set({ partitions: f.partitions.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })}
+                    onChange={(e) =>
+                      set({
+                        partitions: f.partitions.map((x, j) =>
+                          j === i ? { ...x, name: e.target.value } : x,
+                        ),
+                      })
+                    }
                   />
                 </td>
                 <td>
                   <input
                     className="wide-input"
                     aria-label={t('l5.partitions.values')}
-                    placeholder={engine === 'postgres' ? 'FROM (2024) TO (2025) | IN (…) | DEFAULT' : f.method.startsWith('RANGE') ? '2024 | MAXVALUE' : "1, 2, 3"}
+                    placeholder={
+                      engine === 'postgres'
+                        ? 'FROM (2024) TO (2025) | IN (…) | DEFAULT'
+                        : f.method.startsWith('RANGE')
+                          ? '2024 | MAXVALUE'
+                          : '1, 2, 3'
+                    }
                     value={p.values}
-                    onChange={(e) => set({ partitions: f.partitions.map((x, j) => (j === i ? { ...x, values: e.target.value } : x)) })}
+                    onChange={(e) =>
+                      set({
+                        partitions: f.partitions.map((x, j) =>
+                          j === i ? { ...x, values: e.target.value } : x,
+                        ),
+                      })
+                    }
                   />
                 </td>
                 <td>
-                  <button type="button" className="link-button" onClick={() => set({ partitions: f.partitions.filter((_, j) => j !== i) })}>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => set({ partitions: f.partitions.filter((_, j) => j !== i) })}
+                  >
                     {t('l5.common.remove')}
                   </button>
                 </td>
@@ -1174,17 +1408,19 @@ function PartitioningEditor(props: {
         </table>
       )}
       {!hash || engine !== 'mysql' ? (
-        <button type="button" onClick={() => set({ partitions: [...f.partitions, { name: '', values: '' }] })}>
+        <button
+          type="button"
+          onClick={() => set({ partitions: [...f.partitions, { name: '', values: '' }] })}
+        >
           {t('l5.partitions.addRow')}
         </button>
       ) : null}
       {saver.feedback}
-      <div className="form-actions">
+      {saver.buttons(
         <button type="button" onClick={props.onCancel}>
           {t('l5.common.cancel')}
-        </button>
-      </div>
-      {saver.buttons}
+        </button>,
+      )}
     </form>
   );
 }

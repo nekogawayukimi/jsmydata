@@ -9,7 +9,15 @@ import { ErrorMessage, Loading, Message } from '../../components/Message';
 import { paths } from '../../routes';
 import { usePlace } from './common';
 
-const emptyCol = (): QbeColumn => ({ table: '', column: '', alias: '', show: true, sort: '', aggregate: '', criteria: [] });
+const emptyCol = (): QbeColumn => ({
+  table: '',
+  column: '',
+  alias: '',
+  show: true,
+  sort: '',
+  aggregate: '',
+  criteria: [],
+});
 const AGG = ['', 'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'GROUP BY'] as const;
 
 /**
@@ -21,7 +29,10 @@ export function QbePage() {
   const { srv, db, schema } = usePlace();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const tables = useQuery({ queryKey: ['nav', srv, 'tables', db, schema ?? ''], queryFn: () => api.tables(srv, db, schema) });
+  const tables = useQuery({
+    queryKey: ['nav', srv, 'tables', db, schema ?? ''],
+    queryFn: () => api.tables(srv, db, schema),
+  });
   const [cols, setCols] = useState<QbeColumn[]>([emptyCol(), emptyCol(), emptyCol()]);
   const [nCrit, setNCrit] = useState(2);
   const [distinct, setDistinct] = useState(false);
@@ -43,10 +54,16 @@ export function QbePage() {
     const i = used.indexOf(tb);
     return i < 0 ? [] : (colQueries[i]?.data ?? []).map((c) => c.name);
   };
-  const searches = useQuery({ queryKey: ['l5', srv, 'searches', db, schema ?? ''], queryFn: () => lot5.searches(srv, db, schema), retry: false });
+  const searches = useQuery({
+    queryKey: ['l5', srv, 'searches', db, schema ?? ''],
+    queryFn: () => lot5.searches(srv, db, schema),
+    retry: false,
+  });
 
   const spec = (): QbeSpec => ({
-    columns: cols.filter((c) => c.table && c.column).map((c) => ({ ...c, criteria: c.criteria.slice(0, nCrit) })),
+    columns: cols
+      .filter((c) => c.table && c.column)
+      .map((c) => ({ ...c, criteria: c.criteria.slice(0, nCrit) })),
     distinct,
     rowOperator: rowOp,
     limit: limit || undefined,
@@ -62,7 +79,8 @@ export function QbePage() {
       return null;
     }
   };
-  const set = (i: number, patch: Partial<QbeColumn>) => setCols(cols.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  const set = (i: number, patch: Partial<QbeColumn>) =>
+    setCols(cols.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   const load = (s: QbeSpec) => {
     setCols(s.columns.length ? s.columns : [emptyCol()]);
     setNCrit(Math.max(1, ...s.columns.map((c) => c.criteria.length)));
@@ -135,7 +153,11 @@ export function QbePage() {
               <th>{t('l5.qbe.alias')}</th>
               {cols.map((c, i) => (
                 <td key={i}>
-                  <input aria-label={`${t('l5.qbe.alias')} ${i + 1}`} value={c.alias ?? ''} onChange={(e) => set(i, { alias: e.target.value })} />
+                  <input
+                    aria-label={`${t('l5.qbe.alias')} ${i + 1}`}
+                    value={c.alias ?? ''}
+                    onChange={(e) => set(i, { alias: e.target.value })}
+                  />
                 </td>
               ))}
             </tr>
@@ -143,7 +165,12 @@ export function QbePage() {
               <th>{t('l5.qbe.show')}</th>
               {cols.map((c, i) => (
                 <td key={i}>
-                  <input type="checkbox" aria-label={`${t('l5.qbe.show')} ${i + 1}`} checked={c.show} onChange={(e) => set(i, { show: e.target.checked })} />
+                  <input
+                    type="checkbox"
+                    aria-label={`${t('l5.qbe.show')} ${i + 1}`}
+                    checked={c.show}
+                    onChange={(e) => set(i, { show: e.target.checked })}
+                  />
                 </td>
               ))}
             </tr>
@@ -151,7 +178,11 @@ export function QbePage() {
               <th>{t('l5.qbe.sort')}</th>
               {cols.map((c, i) => (
                 <td key={i}>
-                  <select aria-label={`${t('l5.qbe.sort')} ${i + 1}`} value={c.sort ?? ''} onChange={(e) => set(i, { sort: e.target.value as QbeColumn['sort'] })}>
+                  <select
+                    aria-label={`${t('l5.qbe.sort')} ${i + 1}`}
+                    value={c.sort ?? ''}
+                    onChange={(e) => set(i, { sort: e.target.value as QbeColumn['sort'] })}
+                  >
                     <option value="" />
                     <option value="ASC">{t('l5.qbe.asc')}</option>
                     <option value="DESC">{t('l5.qbe.desc')}</option>
@@ -163,7 +194,9 @@ export function QbePage() {
                     aria-label={`${t('l5.qbe.sortOrder')} ${i + 1}`}
                     title={t('l5.qbe.sortOrder')}
                     value={c.sortOrder ?? ''}
-                    onChange={(e) => set(i, { sortOrder: e.target.value ? Number(e.target.value) : undefined })}
+                    onChange={(e) =>
+                      set(i, { sortOrder: e.target.value ? Number(e.target.value) : undefined })
+                    }
                   />
                 </td>
               ))}
@@ -188,9 +221,7 @@ export function QbePage() {
             </tr>
             {Array.from({ length: nCrit }, (_, r) => (
               <tr key={`c${r}`}>
-                <th>
-                  {r === 0 ? t('l5.qbe.criteria') : rowOp === 'OR' ? t('l5.qbe.or') : t('l5.qbe.and')}
-                </th>
+                <th>{r === 0 ? t('l5.qbe.criteria') : rowOp === 'OR' ? t('l5.qbe.or') : t('l5.qbe.and')}</th>
                 {cols.map((c, i) => (
                   <td key={i}>
                     <input
@@ -212,7 +243,12 @@ export function QbePage() {
               <th />
               {cols.map((_, i) => (
                 <td key={i}>
-                  <button type="button" className="link-button" onClick={() => setCols(cols.filter((__, j) => j !== i))} disabled={cols.length < 2}>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setCols(cols.filter((__, j) => j !== i))}
+                    disabled={cols.length < 2}
+                  >
                     {t('l5.common.remove')}
                   </button>
                 </td>
@@ -239,10 +275,18 @@ export function QbePage() {
           </select>
         </label>
         <label className="inline-check">
-          <input type="checkbox" checked={distinct} onChange={(e) => setDistinct(e.target.checked)} /> DISTINCT
+          <input type="checkbox" checked={distinct} onChange={(e) => setDistinct(e.target.checked)} />{' '}
+          DISTINCT
         </label>
         <label className="inline-check">
-          LIMIT <input type="number" min={0} className="short-input" value={limit} onChange={(e) => setLimit(Number(e.target.value))} />
+          LIMIT{' '}
+          <input
+            type="number"
+            min={0}
+            className="short-input"
+            value={limit}
+            onChange={(e) => setLimit(Number(e.target.value))}
+          />
         </label>
       </div>
       <div className="form-actions">
@@ -254,7 +298,10 @@ export function QbePage() {
           className="btn-primary"
           onClick={async () => {
             const q = sql || (await update());
-            if (q) navigate(`${paths.database(srv, db, 'sql', schema)}${schema ? '&' : '?'}sql=${encodeURIComponent(q)}&run=1`);
+            if (q)
+              navigate(
+                `${paths.database(srv, db, 'sql', schema)}${schema ? '&' : '?'}sql=${encodeURIComponent(q)}&run=1`,
+              );
           }}
         >
           {t('l5.qbe.submit')}
@@ -264,14 +311,25 @@ export function QbePage() {
       {sql ? (
         <fieldset className="panel">
           <legend>{t('l5.qbe.sqlQuery')}</legend>
-          <textarea className="sql-textarea" rows={6} value={sql} onChange={(e) => setSql(e.target.value)} spellCheck={false} />
+          <textarea
+            className="sql-textarea"
+            rows={6}
+            value={sql}
+            onChange={(e) => setSql(e.target.value)}
+            spellCheck={false}
+          />
         </fieldset>
       ) : null}
       <fieldset className="panel">
         <legend>{t('l5.qbe.saveTitle')}</legend>
         {msg ? <Message kind="success">{msg}</Message> : null}
         <div className="form-row">
-          <input aria-label={t('l5.qbe.searchName')} placeholder={t('l5.qbe.searchName')} value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            aria-label={t('l5.qbe.searchName')}
+            placeholder={t('l5.qbe.searchName')}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
           <button
             type="button"
             disabled={!name.trim()}

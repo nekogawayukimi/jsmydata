@@ -136,3 +136,10 @@
   border-color: #0d6efd;
   color: #ffffff;
 }
+:root[data-skin='jmd-metro'] {
+  --logo-my: #4aa3e8;
+}
+:root[data-skin='jmd-metro'] .subtabs a.active,
+:root[data-skin='jmd-metro'] .segmented label.checked {
+  color: #ffffff;
+}

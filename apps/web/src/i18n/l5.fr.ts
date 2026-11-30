@@ -132,7 +132,14 @@ const l5 = {
   chart: {
     download: 'Télécharger (SVG)',
     hide: 'Masquer le graphique',
-    kinds: { column: 'Colonnes', bar: 'Barres', line: 'Courbes', area: 'Aires', pie: 'Secteurs', scatter: 'Nuage de points' },
+    kinds: {
+      column: 'Colonnes',
+      bar: 'Barres',
+      line: 'Courbes',
+      area: 'Aires',
+      pie: 'Secteurs',
+      scatter: 'Nuage de points',
+    },
     noNumeric: 'Aucune colonne numérique à représenter.',
     rowNumber: '(numéro de ligne)',
     series: 'Séries :',
@@ -310,9 +317,11 @@ const l5 = {
   normalize: {
     addFk: 'Ajouter la clé étrangère',
     addPk: 'Ajouter une clé primaire auto-incrémentée',
-    atomic: 'Première forme normale : chaque colonne ne contient qu’une valeur (pas de listes séparées par des virgules).',
+    atomic:
+      'Première forme normale : chaque colonne ne contient qu’une valeur (pas de listes séparées par des virgules).',
     check: 'Vérifier la dépendance',
-    confirmViolated: 'Des données contredisent cette dépendance : seules les combinaisons distinctes seront copiées. Continuer ?',
+    confirmViolated:
+      'Des données contredisent cette dépendance : seules les combinaisons distinctes seront copiées. Continuer ?',
     decompose: 'Décomposer la table',
     dependencyHelp: 'Choisissez les colonnes qui déterminent les autres (ex. code postal → ville).',
     dependents: 'Colonnes dépendantes',
@@ -329,8 +338,10 @@ const l5 = {
     step2: 'Étape 2 — Dépendance fonctionnelle (2FN / 3FN)',
     step3: 'Étape 3 — Décomposition',
     title: 'Normalisation de {{table}}',
-    violated_one: '{{count}} valeur du déterminant a plusieurs valeurs dépendantes : la dépendance ne tient pas.',
-    violated_other: '{{count}} valeurs du déterminant ont plusieurs valeurs dépendantes : la dépendance ne tient pas.',
+    violated_one:
+      '{{count}} valeur du déterminant a plusieurs valeurs dépendantes : la dépendance ne tient pas.',
+    violated_other:
+      '{{count}} valeurs du déterminant ont plusieurs valeurs dépendantes : la dépendance ne tient pas.',
   },
   setup: {
     addServer: 'Ajouter un serveur',
@@ -338,7 +349,8 @@ const l5 = {
     auth: 'Authentification',
     database: 'Base initiale',
     detected: 'serveur détecté : {{name}}',
-    disabled: 'Assistant de configuration désactivé. Ajoutez « SetupEnabled: true » à la configuration et ouvrez /setup depuis le serveur lui-même.',
+    disabled:
+      'Assistant de configuration désactivé. Ajoutez « SetupEnabled: true » à la configuration et ouvrez /setup depuis le serveur lui-même.',
     display: 'Afficher',
     download: 'Télécharger',
     engine: 'Moteur',

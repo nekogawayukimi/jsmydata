@@ -104,14 +104,20 @@ export function programRoutes(ctx: Context): Router {
   r.get('/srv/:srv/db/:db/routines/detail', async (req, res) => {
     const { conn, e, db, schema } = await dbCtx(req);
     if (e === 'sqlite') throw unsupported();
-    res.json(await P.routineDetail(conn, e, db, String(req.query.id ?? ''), String(req.query.kind ?? ''), schema));
+    res.json(
+      await P.routineDetail(conn, e, db, String(req.query.id ?? ''), String(req.query.kind ?? ''), schema),
+    );
   });
 
   r.post('/srv/:srv/db/:db/routines', async (req, res) => {
     const { conn, e, db, schema, x } = await dbCtx(req);
     if (e === 'sqlite') throw unsupported();
     const body = z
-      .object({ form: routineForm, replace: z.object({ id: z.string(), kind: z.string() }).optional(), preview })
+      .object({
+        form: routineForm,
+        replace: z.object({ id: z.string(), kind: z.string() }).optional(),
+        preview,
+      })
       .parse(req.body);
     const sql = P.routineSql(e, db, body.form, { replace: body.replace, schema });
     let restore: string | null = null;
@@ -139,7 +145,13 @@ export function programRoutes(ctx: Context): Router {
     const body = z
       .object({ items: z.array(z.object({ id: z.string(), kind: z.string() })).min(1), preview })
       .parse(req.body);
-    res.json(await runAll(x, body.items.map((i) => P.dropRoutineSql(e, i.id, i.kind, schema)), body.preview));
+    res.json(
+      await runAll(
+        x,
+        body.items.map((i) => P.dropRoutineSql(e, i.id, i.kind, schema)),
+        body.preview,
+      ),
+    );
   });
 
   r.post('/srv/:srv/db/:db/routines/execute', async (req, res) => {
@@ -153,14 +165,23 @@ export function programRoutes(ctx: Context): Router {
     const results = [];
     for (const [i, sql] of statements.entries()) {
       const t0 = performance.now();
-      const exec = await conn.execute(sql, { database: db, schema, params: params[i], maxRows: ctx.config.MaxShowAllRows });
+      const exec = await conn.execute(sql, {
+        database: db,
+        schema,
+        params: params[i],
+        maxRows: ctx.config.MaxShowAllRows,
+      });
       if (sql.startsWith('SET ')) continue;
       results.push({
         sql,
         durationMs: Math.round((performance.now() - t0) * 10) / 10,
         returnsRows: exec.returnsRows,
         ...(exec.returnsRows
-          ? { fields: exec.fields, rows: exec.rows.map((row) => row.map(serializeCell)), total: exec.rows.length }
+          ? {
+              fields: exec.fields,
+              rows: exec.rows.map((row) => row.map(serializeCell)),
+              total: exec.rows.length,
+            }
           : { affectedRows: exec.affectedRows ?? 0, insertId: null }),
       });
     }
@@ -186,7 +207,8 @@ export function programRoutes(ctx: Context): Router {
     if (e !== 'mysql') throw unsupported();
     const body = z.object({ form: eventForm, replace: z.string().optional(), preview }).parse(req.body);
     const sql = P.eventSql(db, body.form, body.replace);
-    const restore = body.replace && !body.preview ? (await P.eventDetail(conn, db, body.replace)).create : null;
+    const restore =
+      body.replace && !body.preview ? (await P.eventDetail(conn, db, body.replace)).create : null;
     res.json(await replaceWithRollback(x, sql, restore, body.preview));
   });
 
@@ -194,7 +216,13 @@ export function programRoutes(ctx: Context): Router {
     const { e, x } = await dbCtx(req);
     if (e !== 'mysql') throw unsupported();
     const body = z.object({ names: z.array(z.string()).min(1), preview }).parse(req.body);
-    res.json(await runAll(x, body.names.map((n) => `DROP EVENT \`${n.replaceAll('`', '``')}\``), body.preview));
+    res.json(
+      await runAll(
+        x,
+        body.names.map((n) => `DROP EVENT \`${n.replaceAll('`', '``')}\``),
+        body.preview,
+      ),
+    );
   });
 
   r.post('/srv/:srv/db/:db/events/scheduler', async (req, res) => {
@@ -222,7 +250,11 @@ export function programRoutes(ctx: Context): Router {
   r.post('/srv/:srv/db/:db/triggers', async (req, res) => {
     const { conn, e, db, schema, x } = await dbCtx(req);
     const body = z
-      .object({ form: triggerForm, replace: z.object({ name: z.string(), table: z.string() }).optional(), preview })
+      .object({
+        form: triggerForm,
+        replace: z.object({ name: z.string(), table: z.string() }).optional(),
+        preview,
+      })
       .parse(req.body);
     const sql = P.triggerSql(e, db, body.form, { replace: body.replace, schema });
     if (e !== 'mysql' && !body.preview && sql.length > 1) {
@@ -238,7 +270,9 @@ export function programRoutes(ctx: Context): Router {
       return res.json({ sql, executed: true });
     }
     const restore =
-      body.replace && !body.preview && e === 'mysql' ? (await P.triggerDetail(conn, e, db, body.replace.name)).create : null;
+      body.replace && !body.preview && e === 'mysql'
+        ? (await P.triggerDetail(conn, e, db, body.replace.name)).create
+        : null;
     res.json(await replaceWithRollback(x, sql, restore, body.preview));
   });
 
@@ -247,7 +281,13 @@ export function programRoutes(ctx: Context): Router {
     const body = z
       .object({ items: z.array(z.object({ name: z.string(), table: z.string() })).min(1), preview })
       .parse(req.body);
-    res.json(await runAll(x, body.items.map((i) => P.dropTriggerSql(e, db, i.name, i.table, schema)), body.preview));
+    res.json(
+      await runAll(
+        x,
+        body.items.map((i) => P.dropTriggerSql(e, db, i.name, i.table, schema)),
+        body.preview,
+      ),
+    );
   });
 
   r.post('/srv/:srv/db/:db/triggers/toggle', async (req, res) => {
@@ -256,7 +296,13 @@ export function programRoutes(ctx: Context): Router {
     const body = z.object({ name: z.string(), table: z.string(), enabled: z.boolean() }).parse(req.body);
     const t = `"${(schema ?? 'public').replaceAll('"', '""')}"."${body.table.replaceAll('"', '""')}"`;
     res.json(
-      await runAll(x, [`ALTER TABLE ${t} ${body.enabled ? 'ENABLE' : 'DISABLE'} TRIGGER "${body.name.replaceAll('"', '""')}"`], false),
+      await runAll(
+        x,
+        [
+          `ALTER TABLE ${t} ${body.enabled ? 'ENABLE' : 'DISABLE'} TRIGGER "${body.name.replaceAll('"', '""')}"`,
+        ],
+        false,
+      ),
     );
   });
 
@@ -280,11 +326,26 @@ export function programRoutes(ctx: Context): Router {
         z.object({
           action: z.enum(['PARTITION', 'ADD']),
           form: z.object({
-            method: z.enum(['RANGE', 'LIST', 'HASH', 'KEY', 'RANGE COLUMNS', 'LIST COLUMNS', 'LINEAR HASH', 'LINEAR KEY']),
+            method: z.enum([
+              'RANGE',
+              'LIST',
+              'HASH',
+              'KEY',
+              'RANGE COLUMNS',
+              'LIST COLUMNS',
+              'LINEAR HASH',
+              'LINEAR KEY',
+            ]),
             expression: z.string().max(10_000),
             count: z.number().int().min(1).max(8192).optional(),
             partitions: z
-              .array(z.object({ name: z.string().max(64), values: z.string().max(10_000), comment: z.string().max(1024).optional() }))
+              .array(
+                z.object({
+                  name: z.string().max(64),
+                  values: z.string().max(10_000),
+                  comment: z.string().max(1024).optional(),
+                }),
+              )
               .max(8192),
           }),
           preview,
@@ -301,7 +362,9 @@ export function programRoutes(ctx: Context): Router {
       return res.json({
         sql,
         executed: true,
-        result: exec.returnsRows ? { fields: exec.fields, rows: exec.rows.map((row) => row.map(serializeCell)) } : undefined,
+        result: exec.returnsRows
+          ? { fields: exec.fields, rows: exec.rows.map((row) => row.map(serializeCell)) }
+          : undefined,
       });
     }
     res.json(await runAll(x, sql, body.preview));

@@ -30,14 +30,20 @@ export function BookmarkSave({ srv, db, sql }: { srv: string; db?: string; sql: 
     <div className="bookmark-save">
       <label className="inline-check">
         <Icon name="bookmark" /> {t('l5.bookmarks.label')}
-        <input value={label} onChange={(e) => setLabel(e.target.value)} aria-label={t('l5.bookmarks.label')} />
+        <input
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          aria-label={t('l5.bookmarks.label')}
+        />
       </label>
       <label className="inline-check">
-        <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} /> {t('l5.bookmarks.shared')}
+        <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />{' '}
+        {t('l5.bookmarks.shared')}
       </label>
       {db ? (
         <label className="inline-check">
-          <input type="checkbox" checked={allDbs} onChange={(e) => setAllDbs(e.target.checked)} /> {t('l5.bookmarks.allDbs')}
+          <input type="checkbox" checked={allDbs} onChange={(e) => setAllDbs(e.target.checked)} />{' '}
+          {t('l5.bookmarks.allDbs')}
         </label>
       ) : null}
       <button type="button" disabled={!label.trim() || !sql.trim()} onClick={() => void save()}>
@@ -62,7 +68,11 @@ export function BookmarkList({
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['l5', srv, 'bookmarks', db ?? ''], queryFn: () => lot5.bookmarks(srv, db), retry: false });
+  const q = useQuery({
+    queryKey: ['l5', srv, 'bookmarks', db ?? ''],
+    queryFn: () => lot5.bookmarks(srv, db),
+    retry: false,
+  });
   const [error, setError] = useState<unknown>(null);
   const list = q.data ?? [];
   if (q.error) return null;

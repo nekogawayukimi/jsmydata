@@ -262,7 +262,9 @@ export function ResultGrid({ result, srv, sort = [], onSort, onChanged }: Props)
                       value={v}
                       full={full}
                       limit={prefs.LimitChars}
-                      transform={prefs.BrowseTransformations ? transforms.data?.[fields[ci]?.name ?? ''] : undefined}
+                      transform={
+                        prefs.BrowseTransformations ? transforms.data?.[fields[ci]?.name ?? ''] : undefined
+                      }
                       editable={Boolean(edit?.columns[ci]) && !isBinary(v) && !busy}
                       onEdit={() => setEditing({ row: index, col: ci, value: cellInputValue(v) })}
                     />
@@ -307,10 +309,14 @@ function Cell({
 }) {
   const { t, i18n } = useTranslation();
   const raw = cellText(value, i18n.language, true, (size) => t('grid.blob', { size }));
-  const text = !full && limit > 0 && raw.length > limit && typeof value === 'string' ? raw.slice(0, limit) + '…' : raw;
+  const text =
+    !full && limit > 0 && raw.length > limit && typeof value === 'string' ? raw.slice(0, limit) + '…' : raw;
   if (transform?.transformation && value !== null && !isBinary(value)) {
     return (
-      <td className={editable ? 'editable transformed' : 'transformed'} onDoubleClick={editable ? onEdit : undefined}>
+      <td
+        className={editable ? 'editable transformed' : 'transformed'}
+        onDoubleClick={editable ? onEdit : undefined}
+      >
         {applyTransform(transform.transformation, transform.options, String(value))}
       </td>
     );

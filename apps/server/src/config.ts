@@ -207,7 +207,9 @@ export function loadConfig(opts: LoadOptions = {}): LoadedConfig {
     UploadDir: parsed.data.UploadDir ? resolve(cwd, parsed.data.UploadDir) : undefined,
     TempDir: parsed.data.TempDir ? resolve(cwd, parsed.data.TempDir) : undefined,
     ConfigStorage:
-      typeof parsed.data.ConfigStorage === 'string' ? resolve(cwd, parsed.data.ConfigStorage) : parsed.data.ConfigStorage,
+      typeof parsed.data.ConfigStorage === 'string'
+        ? resolve(cwd, parsed.data.ConfigStorage)
+        : parsed.data.ConfigStorage,
   };
   // Identifiants stables : utilisés dans les URL du client.
   const used = new Set<string>();

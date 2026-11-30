@@ -37,7 +37,8 @@ interface FkEdge {
   on: string;
 }
 
-const OPERATOR_RE = /^\s*(=|<>|!=|<=|>=|<|>|LIKE\b|NOT\s+LIKE\b|IN\b|NOT\s+IN\b|IS\b|BETWEEN\b|NOT\s+BETWEEN\b|REGEXP\b|NOT\s+REGEXP\b|~|!~|ILIKE\b|NOT\s+ILIKE\b|SIMILAR\b)/i;
+const OPERATOR_RE =
+  /^\s*(=|<>|!=|<=|>=|<|>|LIKE\b|NOT\s+LIKE\b|IN\b|NOT\s+IN\b|IS\b|BETWEEN\b|NOT\s+BETWEEN\b|REGEXP\b|NOT\s+REGEXP\b|~|!~|ILIKE\b|NOT\s+ILIKE\b|SIMILAR\b)/i;
 
 /** Condition saisie : opérateur explicite, sinon « = valeur ». */
 export function qbeCondition(e: Engine, col: string, text: string): string {
@@ -59,7 +60,9 @@ export function qbeJoins(e: Engine, tables: string[], edges: FkEdge[], ref: (t: 
   while (pending.size && progress) {
     progress = false;
     for (const t of [...pending]) {
-      const edge = edges.find((x) => (x.from === t && joined.has(x.to)) || (x.to === t && joined.has(x.from)));
+      const edge = edges.find(
+        (x) => (x.from === t && joined.has(x.to)) || (x.to === t && joined.has(x.from)),
+      );
       if (!edge) continue;
       sql += `\nLEFT JOIN ${ref(t)} ON ${edge.on}`;
       joined.add(t);
@@ -82,8 +85,10 @@ export async function qbeSql(
 ): Promise<string> {
   const cols = spec.columns.filter((c) => c.table && c.column);
   const tables = [...new Set([...cols.map((c) => c.table), ...(spec.tables ?? [])])];
-  const ref = (t: string) => (e === 'mysql' ? q(e, t) : e === 'postgres' ? `${q(e, schema ?? 'public')}.${q(e, t)}` : q(e, t));
-  const colRef = (c: { table: string; column: string }) => (c.column === '*' ? `${q(e, c.table)}.*` : `${q(e, c.table)}.${q(e, c.column)}`);
+  const ref = (t: string) =>
+    e === 'mysql' ? q(e, t) : e === 'postgres' ? `${q(e, schema ?? 'public')}.${q(e, t)}` : q(e, t);
+  const colRef = (c: { table: string; column: string }) =>
+    c.column === '*' ? `${q(e, c.table)}.*` : `${q(e, c.table)}.${q(e, c.column)}`;
 
   const edges: FkEdge[] = [];
   if (tables.length > 1) {
@@ -93,7 +98,9 @@ export async function qbeSql(
         edges.push({
           from: t,
           to: fk.refTable,
-          on: fk.columns.map((c, i) => `${q(e, t)}.${q(e, c)} = ${q(e, fk.refTable)}.${q(e, fk.refColumns[i] ?? c)}`).join(' AND '),
+          on: fk.columns
+            .map((c, i) => `${q(e, t)}.${q(e, c)} = ${q(e, fk.refTable)}.${q(e, fk.refColumns[i] ?? c)}`)
+            .join(' AND '),
         });
       }
     }
@@ -121,7 +128,10 @@ export async function qbeSql(
     .map((c, i) => ({ c, i }))
     .filter(({ c }) => c.sort)
     .sort((a, b) => (a.c.sortOrder ?? a.i) - (b.c.sortOrder ?? b.i))
-    .map(({ c }) => `${c.alias?.trim() ? q(e, c.alias.trim()) : colRef(c)} ${c.sort}`);
+    .map(({ c }) => {
+      const expr = c.aggregate && c.aggregate !== 'GROUP BY' ? `${c.aggregate}(${colRef(c)})` : colRef(c);
+      return `${c.alias?.trim() ? q(e, c.alias.trim()) : expr} ${c.sort}`;
+    });
 
   let sql = `SELECT ${spec.distinct ? 'DISTINCT ' : ''}${select.join(', ')}\nFROM ${qbeJoins(e, tables, edges, ref)}`;
   if (rowConds.length) sql += `\nWHERE ${rowConds.join(` ${spec.rowOperator ?? 'OR'} `)}`;
@@ -151,7 +161,11 @@ export async function checkDependency(
   dependents: string[],
 ) {
   if (!determinant.length || !dependents.length)
-    throw new HttpError(400, 'COLUMNS_REQUIRED', 'Choisissez le déterminant et au moins une colonne dépendante.');
+    throw new HttpError(
+      400,
+      'COLUMNS_REQUIRED',
+      'Choisissez le déterminant et au moins une colonne dépendante.',
+    );
   const t = tableSql(e, ref);
   const det = determinant.map((c) => q(e, c)).join(', ');
   // Une valeur du déterminant associée à plusieurs combinaisons des dépendants viole la dépendance.
@@ -186,7 +200,11 @@ export async function decomposeSql(
   const name = f.newTable.trim();
   if (!name) throw new HttpError(400, 'NAME_REQUIRED', 'Nom de la nouvelle table requis.');
   if (!f.determinant.length || !f.dependents.length)
-    throw new HttpError(400, 'COLUMNS_REQUIRED', 'Choisissez le déterminant et au moins une colonne dépendante.');
+    throw new HttpError(
+      400,
+      'COLUMNS_REQUIRED',
+      'Choisissez le déterminant et au moins une colonne dépendante.',
+    );
   if (f.dependents.some((c) => f.determinant.includes(c)))
     throw new HttpError(400, 'OVERLAP', 'Une colonne ne peut pas être à la fois déterminant et dépendante.');
   const cols = await conn.listColumns(ref.db, ref.table, ref.schema);
@@ -204,9 +222,14 @@ export async function decomposeSql(
   if (e === 'sqlite') {
     const defs = moved.map((c) => `${q(e, c)} ${byName.get(c)!.type || ''}`.trim());
     sql.push(`CREATE TABLE ${dst} (${defs.join(', ')}, PRIMARY KEY (${det}))`);
-    sql.push(`INSERT INTO ${dst} (${list}) SELECT DISTINCT ${list} FROM ${src} WHERE ${f.determinant.map((c) => `${q(e, c)} IS NOT NULL`).join(' AND ')}`);
+    sql.push(
+      `INSERT INTO ${dst} (${list}) SELECT DISTINCT ${list} FROM ${src} WHERE ${f.determinant.map((c) => `${q(e, c)} IS NOT NULL`).join(' AND ')}`,
+    );
     for (const c of f.dependents) sql.push(`ALTER TABLE ${src} DROP COLUMN ${q(e, c)}`);
-    if (f.addForeignKey) notes.push('SQLite ne permet pas d’ajouter une clé étrangère à une table existante : reconstruisez la table depuis l’onglet Structure.');
+    if (f.addForeignKey)
+      notes.push(
+        'SQLite ne permet pas d’ajouter une clé étrangère à une table existante : reconstruisez la table depuis l’onglet Structure.',
+      );
     return { sql, notes };
   }
   const notNull = f.determinant.map((c) => `${q(e, c)} IS NOT NULL`).join(' AND ');
@@ -222,11 +245,17 @@ export async function decomposeSql(
 }
 
 /** Étape 1NF : ajout d'une clé primaire artificielle. */
-export function addPrimaryKeySql(e: Engine, ref: { db: string; table: string; schema?: string }, column: string): string[] {
+export function addPrimaryKeySql(
+  e: Engine,
+  ref: { db: string; table: string; schema?: string },
+  column: string,
+): string[] {
   const t = tableSql(e, ref);
   const c = q(e, column.trim() || 'id');
-  if (e === 'mysql') return [`ALTER TABLE ${t} ADD ${c} INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST`];
-  if (e === 'postgres') return [`ALTER TABLE ${t} ADD COLUMN ${c} bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY`];
+  if (e === 'mysql')
+    return [`ALTER TABLE ${t} ADD ${c} INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST`];
+  if (e === 'postgres')
+    return [`ALTER TABLE ${t} ADD COLUMN ${c} bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY`];
   throw new HttpError(
     400,
     'NOT_SUPPORTED',
@@ -247,13 +276,22 @@ const unquote = (s: string) => {
 };
 
 const PATTERNS: { re: RegExp; kind: 'ddl' | 'dml' }[] = [
-  { re: /^\s*(?:INSERT|REPLACE)\s+(?:LOW_PRIORITY\s+|DELAYED\s+|HIGH_PRIORITY\s+|IGNORE\s+|OR\s+\w+\s+)*(?:INTO\s+)?/i, kind: 'dml' },
+  {
+    re: /^\s*(?:INSERT|REPLACE)\s+(?:LOW_PRIORITY\s+|DELAYED\s+|HIGH_PRIORITY\s+|IGNORE\s+|OR\s+\w+\s+)*(?:INTO\s+)?/i,
+    kind: 'dml',
+  },
   { re: /^\s*UPDATE\s+(?:LOW_PRIORITY\s+|IGNORE\s+|OR\s+\w+\s+|ONLY\s+)*/i, kind: 'dml' },
   { re: /^\s*DELETE\s+(?:LOW_PRIORITY\s+|QUICK\s+|IGNORE\s+)*FROM\s+(?:ONLY\s+)?/i, kind: 'dml' },
   { re: /^\s*TRUNCATE\s+(?:TABLE\s+)?(?:ONLY\s+)?/i, kind: 'dml' },
-  { re: /^\s*(?:CREATE|ALTER|DROP)\s+(?:TEMPORARY\s+)?TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(?:ONLY\s+)?/i, kind: 'ddl' },
+  {
+    re: /^\s*(?:CREATE|ALTER|DROP)\s+(?:TEMPORARY\s+)?TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(?:ONLY\s+)?/i,
+    kind: 'ddl',
+  },
   { re: /^\s*RENAME\s+TABLE\s+/i, kind: 'ddl' },
-  { re: /^\s*(?:CREATE\s+(?:UNIQUE\s+|FULLTEXT\s+|SPATIAL\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?\S+\s+ON\s+(?:ONLY\s+)?)/i, kind: 'ddl' },
+  {
+    re: /^\s*(?:CREATE\s+(?:UNIQUE\s+|FULLTEXT\s+|SPATIAL\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?\S+\s+ON\s+(?:ONLY\s+)?)/i,
+    kind: 'ddl',
+  },
 ];
 
 /** Table visée par une instruction modifiante, ou null (SELECT, SHOW…). */
@@ -287,7 +325,10 @@ export function inlineParams(e: Engine, sql: string, params: unknown[] | undefin
           : v instanceof Uint8Array
             ? `0x${Buffer.from(v).toString('hex')}`
             : lit(e, String(v));
-  if (e === 'postgres') return sql.replace(/\$(\d+)/g, (m, i: string) => (Number(i) <= params.length ? fmt(params[Number(i) - 1]) : m));
+  if (e === 'postgres')
+    return sql.replace(/\$(\d+)/g, (m, i: string) =>
+      Number(i) <= params.length ? fmt(params[Number(i) - 1]) : m,
+    );
   let i = 0;
   return sql.replace(/\?/g, (m) => (i < params.length ? fmt(params[i++]) : m));
 }

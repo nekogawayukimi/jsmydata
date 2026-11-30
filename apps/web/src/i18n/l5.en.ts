@@ -313,7 +313,8 @@ const l5: L5Messages = {
     addPk: 'Add an auto-increment primary key',
     atomic: 'First normal form: every column holds a single value (no comma-separated lists).',
     check: 'Check dependency',
-    confirmViolated: 'Some rows contradict this dependency: only distinct combinations will be copied. Continue?',
+    confirmViolated:
+      'Some rows contradict this dependency: only distinct combinations will be copied. Continue?',
     decompose: 'Decompose table',
     dependencyHelp: 'Pick the columns that determine the others (e.g. zip code → city).',
     dependents: 'Dependent columns',
@@ -331,7 +332,8 @@ const l5: L5Messages = {
     step3: 'Step 3 — Decomposition',
     title: 'Normalization of {{table}}',
     violated_one: '{{count}} determinant value has several dependent values: the dependency does not hold.',
-    violated_other: '{{count}} determinant values have several dependent values: the dependency does not hold.',
+    violated_other:
+      '{{count}} determinant values have several dependent values: the dependency does not hold.',
   },
   setup: {
     addServer: 'Add server',
@@ -339,7 +341,8 @@ const l5: L5Messages = {
     auth: 'Authentication',
     database: 'Initial database',
     detected: 'detected server: {{name}}',
-    disabled: 'Setup is disabled. Add "SetupEnabled: true" to the configuration and open /setup from the server itself.',
+    disabled:
+      'Setup is disabled. Add "SetupEnabled: true" to the configuration and open /setup from the server itself.',
     display: 'Display',
     download: 'Download',
     engine: 'Engine',

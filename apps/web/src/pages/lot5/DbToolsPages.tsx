@@ -3,7 +3,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { api } from '../../api';
-import { lot5, type CentralColumn, type ColumnTransform, type DependencyCheck, type TrackingVersion } from '../../api5';
+import {
+  lot5,
+  type CentralColumn,
+  type ColumnTransform,
+  type DependencyCheck,
+  type TrackingVersion,
+} from '../../api5';
 import { DataTable, useAdminAction } from '../../components/AdminKit';
 import { Icon } from '../../components/Icon';
 import { ErrorMessage, Loading, Message } from '../../components/Message';
@@ -13,7 +19,15 @@ import { Field, SqlBlock, usePlace } from './common';
 
 // =================================================================== Colonnes centrales
 
-const emptyCentral = (): CentralColumn => ({ name: '', type: 'VARCHAR', length: '255', default: null, nullable: true, extra: '', comment: '' });
+const emptyCentral = (): CentralColumn => ({
+  name: '',
+  type: 'VARCHAR',
+  length: '255',
+  default: null,
+  nullable: true,
+  extra: '',
+  comment: '',
+});
 
 /** Onglet « Colonnes centrales » : liste de colonnes de référence réutilisables dans la base. */
 export function CentralColumnsPage() {
@@ -22,19 +36,28 @@ export function CentralColumnsPage() {
   const qc = useQueryClient();
   const key = ['l5', srv, 'central', db, schema ?? ''];
   const q = useQuery({ queryKey: key, queryFn: () => lot5.central(srv, db, schema) });
-  const tables = useQuery({ queryKey: ['nav', srv, 'tables', db, schema ?? ''], queryFn: () => api.tables(srv, db, schema) });
+  const tables = useQuery({
+    queryKey: ['nav', srv, 'tables', db, schema ?? ''],
+    queryFn: () => api.tables(srv, db, schema),
+  });
   const [list, setList] = useState<CentralColumn[] | null>(null);
   const [fromTable, setFromTable] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const rows = list ?? q.data ?? [];
-  const edit = (i: number, patch: Partial<CentralColumn>) => setList(rows.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  const edit = (i: number, patch: Partial<CentralColumn>) =>
+    setList(rows.map((c, j) => (j === i ? { ...c, ...patch } : c)));
 
   const save = async (cols: CentralColumn[]) => {
     setError(null);
     setMsg(null);
     try {
-      await lot5.saveCentral(srv, db, cols.filter((c) => c.name.trim()), schema);
+      await lot5.saveCentral(
+        srv,
+        db,
+        cols.filter((c) => c.name.trim()),
+        schema,
+      );
       setList(null);
       setMsg(t('l5.central.saved'));
       await qc.invalidateQueries({ queryKey: key });
@@ -56,7 +79,11 @@ export function CentralColumnsPage() {
       <fieldset className="panel">
         <legend>{t('l5.central.addFromTable')}</legend>
         <div className="form-row">
-          <select aria-label={t('l5.common.table')} value={fromTable} onChange={(e) => setFromTable(e.target.value)}>
+          <select
+            aria-label={t('l5.common.table')}
+            value={fromTable}
+            onChange={(e) => setFromTable(e.target.value)}
+          >
             <option value="" />
             {(tables.data ?? []).map((tb) => (
               <option key={tb.name}>{tb.name}</option>
@@ -99,13 +126,27 @@ export function CentralColumnsPage() {
             {rows.map((c, i) => (
               <tr key={i}>
                 <td>
-                  <input aria-label={t('l5.common.name')} value={c.name} onChange={(e) => edit(i, { name: e.target.value })} />
+                  <input
+                    aria-label={t('l5.common.name')}
+                    value={c.name}
+                    onChange={(e) => edit(i, { name: e.target.value })}
+                  />
                 </td>
                 <td>
-                  <input aria-label={t('l5.common.type')} className="short-input" value={c.type} onChange={(e) => edit(i, { type: e.target.value })} />
+                  <input
+                    aria-label={t('l5.common.type')}
+                    className="short-input"
+                    value={c.type}
+                    onChange={(e) => edit(i, { type: e.target.value })}
+                  />
                 </td>
                 <td>
-                  <input aria-label={t('l5.central.length')} className="short-input" value={c.length ?? ''} onChange={(e) => edit(i, { length: e.target.value })} />
+                  <input
+                    aria-label={t('l5.central.length')}
+                    className="short-input"
+                    value={c.length ?? ''}
+                    onChange={(e) => edit(i, { length: e.target.value })}
+                  />
                 </td>
                 <td>
                   <input
@@ -116,16 +157,34 @@ export function CentralColumnsPage() {
                   />
                 </td>
                 <td>
-                  <input type="checkbox" aria-label="NULL" checked={c.nullable} onChange={(e) => edit(i, { nullable: e.target.checked })} />
+                  <input
+                    type="checkbox"
+                    aria-label="NULL"
+                    checked={c.nullable}
+                    onChange={(e) => edit(i, { nullable: e.target.checked })}
+                  />
                 </td>
                 <td>
-                  <input aria-label={t('l5.central.extra')} className="short-input" value={c.extra ?? ''} onChange={(e) => edit(i, { extra: e.target.value })} />
+                  <input
+                    aria-label={t('l5.central.extra')}
+                    className="short-input"
+                    value={c.extra ?? ''}
+                    onChange={(e) => edit(i, { extra: e.target.value })}
+                  />
                 </td>
                 <td>
-                  <input aria-label={t('l5.common.comment')} value={c.comment ?? ''} onChange={(e) => edit(i, { comment: e.target.value })} />
+                  <input
+                    aria-label={t('l5.common.comment')}
+                    value={c.comment ?? ''}
+                    onChange={(e) => edit(i, { comment: e.target.value })}
+                  />
                 </td>
                 <td>
-                  <button type="button" className="link-button" onClick={() => setList(rows.filter((_, j) => j !== i))}>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setList(rows.filter((_, j) => j !== i))}
+                  >
                     {t('l5.common.remove')}
                   </button>
                 </td>
@@ -186,19 +245,38 @@ export function TrackingDbPage() {
               {
                 key: 'table',
                 label: t('l5.common.table'),
-                render: (r) => (r.exists ? <strong>{r.table}</strong> : <del title={t('l5.tracking.dropped')}>{r.table}</del>),
+                render: (r) =>
+                  r.exists ? (
+                    <strong>{r.table}</strong>
+                  ) : (
+                    <del title={t('l5.tracking.dropped')}>{r.table}</del>
+                  ),
               },
               { key: 'version', label: t('l5.tracking.lastVersion'), num: true },
-              { key: 'createdAt', label: t('l5.tracking.created'), render: (r) => new Date(r.createdAt).toLocaleString(i18n.language) },
-              { key: 'updatedAt', label: t('l5.tracking.updated'), render: (r) => new Date(r.updatedAt).toLocaleString(i18n.language) },
+              {
+                key: 'createdAt',
+                label: t('l5.tracking.created'),
+                render: (r) => new Date(r.createdAt).toLocaleString(i18n.language),
+              },
+              {
+                key: 'updatedAt',
+                label: t('l5.tracking.updated'),
+                render: (r) => new Date(r.updatedAt).toLocaleString(i18n.language),
+              },
               { key: 'entries', label: t('l5.tracking.entries'), num: true },
-              { key: 'active', label: t('l5.events.status'), render: (r) => (r.active ? t('l5.tracking.active') : t('l5.tracking.inactive')) },
+              {
+                key: 'active',
+                label: t('l5.events.status'),
+                render: (r) => (r.active ? t('l5.tracking.active') : t('l5.tracking.inactive')),
+              },
               {
                 key: 'actions',
                 label: t('l5.common.action'),
                 render: (r) => (
                   <span className="row-actions">
-                    <Link to={paths.table(srv, db, r.table, 'tracking', schema)}>{t('l5.tracking.versions')}</Link>
+                    <Link to={paths.table(srv, db, r.table, 'tracking', schema)}>
+                      {t('l5.tracking.versions')}
+                    </Link>
                     <button
                       type="button"
                       className="link-button"
@@ -234,7 +312,19 @@ export function TrackingDbPage() {
                     <button
                       type="button"
                       className="link-button"
-                      onClick={() => void action.run(() => lot5.trackingAction(srv, db, tb, { action: 'create', ddl: true, dml: true }, schema), { onDone: reload, message: t('l5.tracking.started', { table: tb }) })}
+                      onClick={() =>
+                        void action.run(
+                          () =>
+                            lot5.trackingAction(
+                              srv,
+                              db,
+                              tb,
+                              { action: 'create', ddl: true, dml: true },
+                              schema,
+                            ),
+                          { onDone: reload, message: t('l5.tracking.started', { table: tb }) },
+                        )
+                      }
                     >
                       {t('l5.tracking.track')}
                     </button>
@@ -255,9 +345,19 @@ export function TrackingDbPage() {
                 onClick={() =>
                   void action.run(
                     async () => {
-                      for (const tb of sel) await lot5.trackingAction(srv, db, tb, { action: 'create', ddl: true, dml: true }, schema);
+                      for (const tb of sel)
+                        await lot5.trackingAction(
+                          srv,
+                          db,
+                          tb,
+                          { action: 'create', ddl: true, dml: true },
+                          schema,
+                        );
                     },
-                    { onDone: () => (setSel([]), reload()), message: t('l5.tracking.startedMany', { count: sel.length }) },
+                    {
+                      onDone: () => (setSel([]), reload()),
+                      message: t('l5.tracking.startedMany', { count: sel.length }),
+                    },
                   )
                 }
               >
@@ -314,11 +414,33 @@ export function TrackingTablePage() {
         empty={t('l5.tracking.notTracked')}
         columns={[
           { key: 'version', label: t('l5.tracking.version'), num: true },
-          { key: 'createdAt', label: t('l5.tracking.created'), render: (v) => new Date(v.createdAt).toLocaleString(i18n.language) },
-          { key: 'updatedAt', label: t('l5.tracking.updated'), render: (v) => new Date(v.updatedAt).toLocaleString(i18n.language) },
-          { key: 'kinds', label: t('l5.tracking.statements'), render: (v) => [v.ddl ? 'DDL' : '', v.dml ? 'DML' : ''].filter(Boolean).join(', ') },
-          { key: 'log', label: t('l5.tracking.entries'), num: true, value: (v) => v.log.length, render: (v) => String(v.log.length) },
-          { key: 'active', label: t('l5.events.status'), render: (v) => (v.active ? t('l5.tracking.active') : t('l5.tracking.inactive')) },
+          {
+            key: 'createdAt',
+            label: t('l5.tracking.created'),
+            render: (v) => new Date(v.createdAt).toLocaleString(i18n.language),
+          },
+          {
+            key: 'updatedAt',
+            label: t('l5.tracking.updated'),
+            render: (v) => new Date(v.updatedAt).toLocaleString(i18n.language),
+          },
+          {
+            key: 'kinds',
+            label: t('l5.tracking.statements'),
+            render: (v) => [v.ddl ? 'DDL' : '', v.dml ? 'DML' : ''].filter(Boolean).join(', '),
+          },
+          {
+            key: 'log',
+            label: t('l5.tracking.entries'),
+            num: true,
+            value: (v) => v.log.length,
+            render: (v) => String(v.log.length),
+          },
+          {
+            key: 'active',
+            label: t('l5.events.status'),
+            render: (v) => (v.active ? t('l5.tracking.active') : t('l5.tracking.inactive')),
+          },
           {
             key: 'actions',
             label: t('l5.common.action'),
@@ -331,7 +453,17 @@ export function TrackingTablePage() {
                   type="button"
                   className="link-button"
                   onClick={() =>
-                    void action.run(() => lot5.trackingAction(srv, db, table!, { action: v.active ? 'deactivate' : 'activate', version: v.version }, schema), { onDone: reload })
+                    void action.run(
+                      () =>
+                        lot5.trackingAction(
+                          srv,
+                          db,
+                          table!,
+                          { action: v.active ? 'deactivate' : 'activate', version: v.version },
+                          schema,
+                        ),
+                      { onDone: reload },
+                    )
                   }
                 >
                   {v.active ? t('l5.tracking.deactivate') : t('l5.tracking.activate')}
@@ -356,15 +488,22 @@ export function TrackingTablePage() {
       <fieldset className="panel">
         <legend>{versions.length ? t('l5.tracking.newVersion') : t('l5.tracking.startTracking')}</legend>
         <label className="inline-check">
-          <input type="checkbox" checked={ddl} onChange={(e) => setDdl(e.target.checked)} /> {t('l5.tracking.ddl')}
+          <input type="checkbox" checked={ddl} onChange={(e) => setDdl(e.target.checked)} />{' '}
+          {t('l5.tracking.ddl')}
         </label>
         <label className="inline-check">
-          <input type="checkbox" checked={dml} onChange={(e) => setDml(e.target.checked)} /> {t('l5.tracking.dml')}
+          <input type="checkbox" checked={dml} onChange={(e) => setDml(e.target.checked)} />{' '}
+          {t('l5.tracking.dml')}
         </label>
         <button
           type="button"
           disabled={!ddl && !dml}
-          onClick={() => void action.run(() => lot5.trackingAction(srv, db, table!, { action: 'create', ddl, dml }, schema), { onDone: reload })}
+          onClick={() =>
+            void action.run(
+              () => lot5.trackingAction(srv, db, table!, { action: 'create', ddl, dml }, schema),
+              { onDone: reload },
+            )
+          }
         >
           {versions.length ? t('l5.tracking.createVersion') : t('l5.tracking.track')}
         </button>
@@ -377,14 +516,33 @@ export function TrackingTablePage() {
             <SqlBlock sql={report.createSql} />
           </details>
           <div className="form-row">
-            <select aria-label={t('l5.tracking.statements')} value={filter.kind} onChange={(e) => setFilter({ ...filter, kind: e.target.value })}>
+            <select
+              aria-label={t('l5.tracking.statements')}
+              value={filter.kind}
+              onChange={(e) => setFilter({ ...filter, kind: e.target.value })}
+            >
               <option value="all">DDL + DML</option>
               <option value="ddl">DDL</option>
               <option value="dml">DML</option>
             </select>
-            <input aria-label={t('l5.tracking.user')} placeholder={t('l5.tracking.user')} value={filter.user} onChange={(e) => setFilter({ ...filter, user: e.target.value })} />
-            <input type="date" aria-label={t('l5.tracking.from')} value={filter.from} onChange={(e) => setFilter({ ...filter, from: e.target.value })} />
-            <input type="date" aria-label={t('l5.tracking.to')} value={filter.to} onChange={(e) => setFilter({ ...filter, to: e.target.value })} />
+            <input
+              aria-label={t('l5.tracking.user')}
+              placeholder={t('l5.tracking.user')}
+              value={filter.user}
+              onChange={(e) => setFilter({ ...filter, user: e.target.value })}
+            />
+            <input
+              type="date"
+              aria-label={t('l5.tracking.from')}
+              value={filter.from}
+              onChange={(e) => setFilter({ ...filter, from: e.target.value })}
+            />
+            <input
+              type="date"
+              aria-label={t('l5.tracking.to')}
+              value={filter.to}
+              onChange={(e) => setFilter({ ...filter, to: e.target.value })}
+            />
             <button type="button" disabled={!entries.length} onClick={exportSql}>
               {t('l5.tracking.exportSql')}
             </button>
@@ -431,7 +589,10 @@ export function TransformationsPage() {
   const { t } = useTranslation();
   const { srv, db, schema, table } = usePlace();
   const qc = useQueryClient();
-  const cols = useQuery({ queryKey: ['nav', srv, 'columns', db, schema ?? '', table], queryFn: () => api.columns(srv, db, table!, schema) });
+  const cols = useQuery({
+    queryKey: ['nav', srv, 'columns', db, schema ?? '', table],
+    queryFn: () => api.columns(srv, db, table!, schema),
+  });
   const key = ['l5', srv, 'transformations', db, schema ?? '', table];
   const q = useQuery({ queryKey: key, queryFn: () => lot5.transformations(srv, db, table!, schema) });
   const [edit, setEdit] = useState<Record<string, ColumnTransform> | null>(null);
@@ -526,7 +687,10 @@ export function NormalizePage() {
   const { t } = useTranslation();
   const { srv, db, schema, table, engine } = usePlace();
   const qc = useQueryClient();
-  const cols = useQuery({ queryKey: ['nav', srv, 'columns', db, schema ?? '', table], queryFn: () => api.columns(srv, db, table!, schema) });
+  const cols = useQuery({
+    queryKey: ['nav', srv, 'columns', db, schema ?? '', table],
+    queryFn: () => api.columns(srv, db, table!, schema),
+  });
   const [pkName, setPkName] = useState('id');
   const [det, setDet] = useState<string[]>([]);
   const [deps, setDeps] = useState<string[]>([]);
@@ -549,7 +713,8 @@ export function NormalizePage() {
       setError(err);
     }
   };
-  const toggle = (list: string[], set: (v: string[]) => void, c: string, on: boolean) => set(on ? [...list, c] : list.filter((x) => x !== c));
+  const toggle = (list: string[], set: (v: string[]) => void, c: string, on: boolean) =>
+    set(on ? [...list, c] : list.filter((x) => x !== c));
   return (
     <section className="admin-page">
       <h2>
@@ -569,7 +734,11 @@ export function NormalizePage() {
               <p className="help">{t('l5.normalize.sqlitePk')}</p>
             ) : (
               <div className="form-row">
-                <input aria-label={t('l5.common.name')} value={pkName} onChange={(e) => setPkName(e.target.value)} />
+                <input
+                  aria-label={t('l5.common.name')}
+                  value={pkName}
+                  onChange={(e) => setPkName(e.target.value)}
+                />
                 <button
                   type="button"
                   onClick={() =>
@@ -596,7 +765,12 @@ export function NormalizePage() {
             <h4>{t('l5.normalize.determinant')}</h4>
             {names.map((c) => (
               <label key={c} className="inline-check">
-                <input type="checkbox" checked={det.includes(c)} onChange={(e) => toggle(det, setDet, c, e.target.checked)} /> {c}
+                <input
+                  type="checkbox"
+                  checked={det.includes(c)}
+                  onChange={(e) => toggle(det, setDet, c, e.target.checked)}
+                />{' '}
+                {c}
               </label>
             ))}
           </div>
@@ -606,7 +780,12 @@ export function NormalizePage() {
               .filter((c) => !det.includes(c))
               .map((c) => (
                 <label key={c} className="inline-check">
-                  <input type="checkbox" checked={deps.includes(c)} onChange={(e) => toggle(deps, setDeps, c, e.target.checked)} /> {c}
+                  <input
+                    type="checkbox"
+                    checked={deps.includes(c)}
+                    onChange={(e) => toggle(deps, setDeps, c, e.target.checked)}
+                  />{' '}
+                  {c}
                 </label>
               ))}
           </div>
@@ -615,7 +794,13 @@ export function NormalizePage() {
           <button
             type="button"
             disabled={!det.length || !deps.length}
-            onClick={() => void wrap(async () => setCheck(await call<DependencyCheck>({ action: 'check', determinant: det, dependents: deps })))}
+            onClick={() =>
+              void wrap(async () =>
+                setCheck(
+                  await call<DependencyCheck>({ action: 'check', determinant: det, dependents: deps }),
+                ),
+              )
+            }
           >
             {t('l5.normalize.check')}
           </button>
@@ -623,7 +808,12 @@ export function NormalizePage() {
         {check ? (
           <Message kind={check.holds ? 'success' : 'notice'}>
             {check.holds
-              ? t('l5.normalize.holds', { det: det.join(', '), deps: deps.join(', '), distinct: check.distinct, rows: check.rows })
+              ? t('l5.normalize.holds', {
+                  det: det.join(', '),
+                  deps: deps.join(', '),
+                  distinct: check.distinct,
+                  rows: check.rows,
+                })
               : t('l5.normalize.violated', { count: check.violations })}
           </Message>
         ) : null}
@@ -631,7 +821,11 @@ export function NormalizePage() {
       <fieldset className="panel">
         <legend>{t('l5.normalize.step3')}</legend>
         <Field label={t('l5.normalize.newTable')}>
-          <input value={newTable} onChange={(e) => setNewTable(e.target.value)} placeholder={det[0] ? `${det[0]}_ref` : ''} />
+          <input
+            value={newTable}
+            onChange={(e) => setNewTable(e.target.value)}
+            placeholder={det[0] ? `${det[0]}_ref` : ''}
+          />
         </Field>
         {engine !== 'sqlite' ? (
           <Field label={t('l5.normalize.addFk')}>
@@ -674,7 +868,10 @@ export function NormalizePage() {
                   addForeignKey: fk,
                 });
                 setPreview(null);
-                setDone(t('l5.normalize.done', { table: newTable.trim() }) + (r.notes?.length ? `\n${r.notes.join('\n')}` : ''));
+                setDone(
+                  t('l5.normalize.done', { table: newTable.trim() }) +
+                    (r.notes?.length ? `\n${r.notes.join('\n')}` : ''),
+                );
                 setDeps([]);
                 await qc.invalidateQueries({ queryKey: ['nav', srv] });
               })

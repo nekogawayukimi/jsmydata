@@ -18,7 +18,10 @@ export function ResultChart({ result }: { result: StatementResult }) {
   const fields = useMemo(() => result.fields ?? [], [result.fields]);
   const rows = useMemo(() => result.rows ?? [], [result.rows]);
   const numericCols = useMemo(
-    () => fields.map((_, i) => i).filter((i) => rows.length > 0 && rows.every((r) => r[i] === null || !Number.isNaN(num(r[i])))),
+    () =>
+      fields
+        .map((_, i) => i)
+        .filter((i) => rows.length > 0 && rows.every((r) => r[i] === null || !Number.isNaN(num(r[i])))),
     [fields, rows],
   );
   const [kind, setKind] = useState<Kind>('column');
@@ -55,7 +58,10 @@ export function ResultChart({ result }: { result: StatementResult }) {
     const cx = W / 2 - 120;
     const cy = M.t + ph / 2;
     const r = Math.min(ph, pw) / 2 - 4;
-    const starts = vals.map((_, i) => -Math.PI / 2 + (vals.slice(0, i).reduce((a, b) => a + Math.max(0, b), 0) / total) * Math.PI * 2);
+    const starts = vals.map(
+      (_, i) =>
+        -Math.PI / 2 + (vals.slice(0, i).reduce((a, b) => a + Math.max(0, b), 0) / total) * Math.PI * 2,
+    );
     body = (
       <>
         {vals.map((v, i) => {
@@ -93,7 +99,8 @@ export function ResultChart({ result }: { result: StatementResult }) {
     const valPos = (v: number) => (horiz ? ((v - min) / span) * pw : ph - ((v - min) / span) * ph);
     const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => min + f * span);
     const band = (horiz ? ph : pw) / n;
-    const fmt = (v: number) => (Math.abs(v) >= 1000 ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : String(+v.toFixed(2)));
+    const fmt = (v: number) =>
+      Math.abs(v) >= 1000 ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : String(+v.toFixed(2));
     body = (
       <g transform={`translate(${M.l}, ${M.t})`}>
         {ticks.map((v, i) => (
@@ -141,11 +148,25 @@ export function ResultChart({ result }: { result: StatementResult }) {
                 const a = valPos(from);
                 const b = valPos(stacked ? acc : v);
                 return horiz ? (
-                  <rect key={`${i}.${s}`} x={Math.min(a, b)} y={i * band + off} width={Math.abs(b - a)} height={w} fill={PALETTE[s % PALETTE.length]}>
+                  <rect
+                    key={`${i}.${s}`}
+                    x={Math.min(a, b)}
+                    y={i * band + off}
+                    width={Math.abs(b - a)}
+                    height={w}
+                    fill={PALETTE[s % PALETTE.length]}
+                  >
                     <title>{`${l} — ${fields[series[s]!]?.name} : ${v}`}</title>
                   </rect>
                 ) : (
-                  <rect key={`${i}.${s}`} x={i * band + off} y={Math.min(a, b)} width={w} height={Math.abs(b - a)} fill={PALETTE[s % PALETTE.length]}>
+                  <rect
+                    key={`${i}.${s}`}
+                    x={i * band + off}
+                    y={Math.min(a, b)}
+                    width={w}
+                    height={Math.abs(b - a)}
+                    fill={PALETTE[s % PALETTE.length]}
+                  >
                     <title>{`${l} — ${fields[series[s]!]?.name} : ${v}`}</title>
                   </rect>
                 );
@@ -164,7 +185,11 @@ export function ResultChart({ result }: { result: StatementResult }) {
               return (
                 <g key={s}>
                   {kind === 'area' ? (
-                    <path d={`${line} L ${pts.at(-1)![0]} ${valPos(0)} L ${pts[0]![0]} ${valPos(0)} Z`} fill={color} opacity={0.25} />
+                    <path
+                      d={`${line} L ${pts.at(-1)![0]} ${valPos(0)} L ${pts[0]![0]} ${valPos(0)} Z`}
+                      fill={color}
+                      opacity={0.25}
+                    />
                   ) : null}
                   <path d={line} fill="none" stroke={color} strokeWidth={2} />
                 </g>
@@ -209,7 +234,13 @@ export function ResultChart({ result }: { result: StatementResult }) {
                   name="chart-series"
                   checked={series.includes(i)}
                   onChange={(e) =>
-                    setSeries(kind === 'pie' ? [i] : e.target.checked ? [...series, i].sort((a, b) => a - b) : series.filter((s) => s !== i))
+                    setSeries(
+                      kind === 'pie'
+                        ? [i]
+                        : e.target.checked
+                          ? [...series, i].sort((a, b) => a - b)
+                          : series.filter((s) => s !== i),
+                    )
                   }
                 />
                 {fields[i]!.name}
@@ -218,7 +249,8 @@ export function ResultChart({ result }: { result: StatementResult }) {
         </span>
         {kind === 'column' || kind === 'bar' ? (
           <label className="inline-check">
-            <input type="checkbox" checked={stacked} onChange={(e) => setStacked(e.target.checked)} /> {t('l5.chart.stacked')}
+            <input type="checkbox" checked={stacked} onChange={(e) => setStacked(e.target.checked)} />{' '}
+            {t('l5.chart.stacked')}
           </label>
         ) : null}
         <label className="inline-check">
@@ -229,7 +261,14 @@ export function ResultChart({ result }: { result: StatementResult }) {
           {t('l5.chart.download')}
         </button>
       </div>
-      <svg ref={svg} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${W} ${H}`} className="chart result-chart-svg" role="img" aria-label={title || t('l5.chart.title')}>
+      <svg
+        ref={svg}
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox={`0 0 ${W} ${H}`}
+        className="chart result-chart-svg"
+        role="img"
+        aria-label={title || t('l5.chart.title')}
+      >
         {title ? (
           <text x={W / 2} y={22} textAnchor="middle" className="chart-title">
             {title}

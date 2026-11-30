@@ -94,7 +94,11 @@ export class Context {
 
   requireStorage(): ConfigStorage {
     if (!this.storage)
-      throw new HttpError(404, 'STORAGE_DISABLED', 'Le stockage de configuration est désactivé (ConfigStorage: false).');
+      throw new HttpError(
+        404,
+        'STORAGE_DISABLED',
+        'Le stockage de configuration est désactivé (ConfigStorage: false).',
+      );
     return this.storage;
   }
 

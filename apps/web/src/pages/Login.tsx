@@ -44,12 +44,29 @@ export function Login() {
       await qc.fetchQuery({ queryKey: meKey, queryFn: api.me, staleTime: 0 });
       return api.login(
         arbitrary
-          ? { server: serverId, user, password, host, port: port ? Number(port) : undefined, engine, otp: otp || undefined }
-          : { server: serverId, user, password, file: selected?.needsFile ? file : undefined, otp: otp || undefined },
+          ? {
+              server: serverId,
+              user,
+              password,
+              host,
+              port: port ? Number(port) : undefined,
+              engine,
+              otp: otp || undefined,
+            }
+          : {
+              server: serverId,
+              user,
+              password,
+              file: selected?.needsFile ? file : undefined,
+              otp: otp || undefined,
+            },
       );
     },
     onError: (err) => {
-      if (err instanceof ApiError && (err.body.code === 'TWOFACTOR_REQUIRED' || err.body.code === 'TWOFACTOR_INVALID')) {
+      if (
+        err instanceof ApiError &&
+        (err.body.code === 'TWOFACTOR_REQUIRED' || err.body.code === 'TWOFACTOR_INVALID')
+      ) {
         setNeedOtp(true);
         setOtp('');
       }
@@ -109,23 +126,9 @@ export function Login() {
         <form onSubmit={submit} className="panel">
           <fieldset>
             <legend>{t('login.title')}</legend>
-            {login.error && !(login.error instanceof ApiError && login.error.body.code === 'TWOFACTOR_REQUIRED') ? (
+            {login.error &&
+            !(login.error instanceof ApiError && login.error.body.code === 'TWOFACTOR_REQUIRED') ? (
               <ErrorMessage error={login.error} />
-            ) : null}
-            {needOtp ? (
-              <div className="form-row otp-row">
-                <label htmlFor="login-otp">{t('l5.twofactor.code')}</label>
-                <input
-                  id="login-otp"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  autoFocus
-                  maxLength={8}
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                />
-                <span className="help">{t('l5.twofactor.loginHelp')}</span>
-              </div>
             ) : null}
 
             <div className="form-row">
@@ -226,6 +229,21 @@ export function Login() {
                 </div>
               </>
             )}
+            {needOtp ? (
+              <div className="form-row otp-row">
+                <label htmlFor="login-otp">{t('l5.twofactor.code')}</label>
+                <input
+                  id="login-otp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  maxLength={8}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                />
+                <span className="help">{t('l5.twofactor.loginHelp')}</span>
+              </div>
+            ) : null}
           </fieldset>
           <div className="form-actions">
             {selected?.authType === 'http' ? (

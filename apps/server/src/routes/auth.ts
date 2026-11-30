@@ -71,11 +71,16 @@ export function authRoutes(ctx: Context): Router {
       throw err;
     }
     // Double authentification : demandée après la vérification du mot de passe (comme phpMyAdmin).
-    const tf = server.engine !== 'sqlite' ? ctx.storage?.getTwoFactor(ctx.ownerKey(server, displayUser)) : undefined;
+    const tf =
+      server.engine !== 'sqlite' ? ctx.storage?.getTwoFactor(ctx.ownerKey(server, displayUser)) : undefined;
     if (tf?.enabled) {
       if (!otp) {
         await conn.close().catch(() => undefined);
-        throw new HttpError(401, 'TWOFACTOR_REQUIRED', 'Saisissez le code de votre application d’authentification.');
+        throw new HttpError(
+          401,
+          'TWOFACTOR_REQUIRED',
+          'Saisissez le code de votre application d’authentification.',
+        );
       }
       if (!verifyTotp(tf.secret, otp)) {
         await conn.close().catch(() => undefined);

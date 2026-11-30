@@ -44,8 +44,12 @@ const L5 = {
   Qbe: lazy(() => import('./pages/lot5/QbePage').then((m) => ({ default: m.QbePage }))),
   Central: lazy(() => import('./pages/lot5/DbToolsPages').then((m) => ({ default: m.CentralColumnsPage }))),
   TrackingDb: lazy(() => import('./pages/lot5/DbToolsPages').then((m) => ({ default: m.TrackingDbPage }))),
-  TrackingTable: lazy(() => import('./pages/lot5/DbToolsPages').then((m) => ({ default: m.TrackingTablePage }))),
-  Transformations: lazy(() => import('./pages/lot5/DbToolsPages').then((m) => ({ default: m.TransformationsPage }))),
+  TrackingTable: lazy(() =>
+    import('./pages/lot5/DbToolsPages').then((m) => ({ default: m.TrackingTablePage })),
+  ),
+  Transformations: lazy(() =>
+    import('./pages/lot5/DbToolsPages').then((m) => ({ default: m.TransformationsPage })),
+  ),
   Normalize: lazy(() => import('./pages/lot5/DbToolsPages').then((m) => ({ default: m.NormalizePage }))),
   Setup: lazy(() => import('./pages/lot5/SetupPage').then((m) => ({ default: m.SetupPage }))),
 };

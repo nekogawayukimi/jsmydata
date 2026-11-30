@@ -59,7 +59,13 @@ export const TRANSFORMS: TransformDef[] = [
       const src = safeUrl(prefix + v);
       return src ? (
         <a href={src} target="_blank" rel="noreferrer noopener">
-          <img src={src} alt={v} width={w ? Number(w) : 100} height={h ? Number(h) : undefined} loading="lazy" />
+          <img
+            src={src}
+            alt={v}
+            width={w ? Number(w) : 100}
+            height={h ? Number(h) : undefined}
+            loading="lazy"
+          />
         </a>
       ) : (
         v
@@ -71,7 +77,8 @@ export const TRANSFORMS: TransformDef[] = [
     options: "0, 'local'",
     render: (v, [offset = '0', mode = 'local']) => {
       const n = Number(v);
-      const d = Number.isFinite(n) && /^\d+$/.test(v.trim()) ? new Date(n * 1000) : new Date(v.replace(' ', 'T'));
+      const d =
+        Number.isFinite(n) && /^\d+$/.test(v.trim()) ? new Date(n * 1000) : new Date(v.replace(' ', 'T'));
       if (Number.isNaN(d.getTime())) return v;
       d.setTime(d.getTime() + Number(offset) * 3600_000);
       return mode === 'utc' ? d.toUTCString() : d.toLocaleString();
@@ -93,7 +100,8 @@ export const TRANSFORMS: TransformDef[] = [
   {
     id: 'text_plain_bool2text',
     options: "'Oui', 'Non'",
-    render: (v, [yes = 'T', no = 'F']) => (['0', '', 'false', 'f', 'n', 'no'].includes(v.trim().toLowerCase()) ? no : yes),
+    render: (v, [yes = 'T', no = 'F']) =>
+      ['0', '', 'false', 'f', 'n', 'no'].includes(v.trim().toLowerCase()) ? no : yes,
   },
   {
     id: 'text_plain_json',

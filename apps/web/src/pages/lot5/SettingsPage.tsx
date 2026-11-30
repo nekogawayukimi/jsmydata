@@ -30,7 +30,9 @@ export function SettingsPage() {
       {q.error ? <ErrorMessage error={q.error} /> : null}
       {q.data && !q.data.storage ? <Message kind="notice">{t('l5.settings.noStorage')}</Message> : null}
       {view === 'general' ? <General /> : null}
-      {view === 'features' && q.data ? <Features key={JSON.stringify(q.data.prefs)} initial={q.data.prefs as Prefs} /> : null}
+      {view === 'features' && q.data ? (
+        <Features key={JSON.stringify(q.data.prefs)} initial={q.data.prefs as Prefs} />
+      ) : null}
       {view === 'manage' && q.data ? <Manage prefs={q.data.prefs as Prefs} /> : null}
     </section>
   );
@@ -66,7 +68,13 @@ function General() {
           <div className="segmented" role="radiogroup" aria-labelledby="settings-mode">
             {(['auto', 'light', 'dark'] as ColorMode[]).map((m) => (
               <label key={m} className={mode === m ? 'checked' : undefined}>
-                <input type="radio" name="settings-mode" checked={mode === m} disabled={locked} onChange={() => setMode(m)} />
+                <input
+                  type="radio"
+                  name="settings-mode"
+                  checked={mode === m}
+                  disabled={locked}
+                  onChange={() => setMode(m)}
+                />
                 {t(`home.modes.${m}`)}
               </label>
             ))}
@@ -111,26 +119,49 @@ function TwoFactor() {
       {!tf.allowed ? (
         <p className="muted">{t('l5.twofactor.unavailable')}</p>
       ) : tf.enabled ? (
-        <form onSubmit={(e) => (e.preventDefault(), void wrap(() => lot5.twofactorDisable(server.id, code), t('l5.twofactor.disabled')))}>
+        <form
+          onSubmit={(e) => (
+            e.preventDefault(),
+            void wrap(() => lot5.twofactorDisable(server.id, code), t('l5.twofactor.disabled'))
+          )}
+        >
           <p>
             <strong>{t('l5.twofactor.on')}</strong> {t('l5.twofactor.onHelp')}
           </p>
           <Field label={t('l5.twofactor.code')}>
-            <input inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
           </Field>
           <div className="form-actions">
             <button type="submit">{t('l5.twofactor.disable')}</button>
           </div>
         </form>
       ) : setup ? (
-        <form onSubmit={(e) => (e.preventDefault(), void wrap(() => lot5.twofactorEnable(server.id, code), t('l5.twofactor.enabled')))}>
+        <form
+          onSubmit={(e) => (
+            e.preventDefault(),
+            void wrap(() => lot5.twofactorEnable(server.id, code), t('l5.twofactor.enabled'))
+          )}
+        >
           <p>{t('l5.twofactor.scan')}</p>
           <div className="qr" dangerouslySetInnerHTML={{ __html: setup.qr }} />
           <p className="help">
-            {t('l5.twofactor.manual')} <code className="secret">{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</code>
+            {t('l5.twofactor.manual')}{' '}
+            <code className="secret">{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</code>
           </p>
           <Field label={t('l5.twofactor.code')}>
-            <input inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
           </Field>
           <div className="form-actions">
             <button type="button" onClick={() => setSetup(null)}>
@@ -183,12 +214,22 @@ function Features({ initial }: { initial: Prefs }) {
   };
   const bool = (k: keyof Prefs) => (
     <Field label={t(`l5.settings.prefs.${k}`)}>
-      <input type="checkbox" checked={Boolean(p[k])} onChange={(e) => setP({ ...p, [k]: e.target.checked })} />
+      <input
+        type="checkbox"
+        checked={Boolean(p[k])}
+        onChange={(e) => setP({ ...p, [k]: e.target.checked })}
+      />
     </Field>
   );
   const num = (k: keyof Prefs, help?: string) => (
     <Field label={t(`l5.settings.prefs.${k}`)} help={help}>
-      <input type="number" min={0} className="short-input" value={Number(p[k])} onChange={(e) => setP({ ...p, [k]: Number(e.target.value) })} />
+      <input
+        type="number"
+        min={0}
+        className="short-input"
+        value={Number(p[k])}
+        onChange={(e) => setP({ ...p, [k]: Number(e.target.value) })}
+      />
     </Field>
   );
   return (
@@ -244,11 +285,17 @@ function Manage({ prefs }: { prefs: Prefs }) {
     setError(null);
     setMsg(null);
     try {
-      const data = JSON.parse(await file.text()) as { prefs?: Prefs; local?: { lang?: string; theme?: ThemeName; colorMode?: ColorMode } };
-      if (!data || typeof data !== 'object' || (!data.prefs && !data.local)) throw new Error(t('l5.settings.badFile'));
-      if (data.prefs) await lot5.savePrefs(server.id, data.prefs as Record<string, string | number | boolean | null>);
+      const data = JSON.parse(await file.text()) as {
+        prefs?: Prefs;
+        local?: { lang?: string; theme?: ThemeName; colorMode?: ColorMode };
+      };
+      if (!data || typeof data !== 'object' || (!data.prefs && !data.local))
+        throw new Error(t('l5.settings.badFile'));
+      if (data.prefs)
+        await lot5.savePrefs(server.id, data.prefs as Record<string, string | number | boolean | null>);
       if (data.local?.lang) changeLanguage(data.local.lang);
-      if (data.local?.theme && (THEMES as readonly string[]).includes(data.local.theme)) setSkin(data.local.theme);
+      if (data.local?.theme && (THEMES as readonly string[]).includes(data.local.theme))
+        setSkin(data.local.theme);
       if (data.local?.colorMode) setMode(data.local.colorMode);
       await qc.invalidateQueries({ queryKey: ['l5', server.id] });
       setMsg(t('l5.settings.imported'));

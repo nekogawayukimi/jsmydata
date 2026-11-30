@@ -44,8 +44,9 @@ export function useSaveWithPreview(save: (preview: boolean) => Promise<ActionRes
       setBusy(false);
     }
   };
-  const buttons = (
+  const buttons = (extra?: ReactNode) => (
     <div className="form-actions">
+      {extra}
       <button type="button" disabled={busy} onClick={() => void go(true)}>
         {t('l5.common.previewSql')}
       </button>
@@ -67,7 +68,15 @@ export function useSaveWithPreview(save: (preview: boolean) => Promise<ActionRes
   return { submit: () => void go(false), buttons, feedback, busy };
 }
 
-export function Field({ label, children, help }: { label: ReactNode; children: ReactNode; help?: ReactNode }) {
+export function Field({
+  label,
+  children,
+  help,
+}: {
+  label: ReactNode;
+  children: ReactNode;
+  help?: ReactNode;
+}) {
   return (
     <label className="form-row">
       <span>{label}</span>

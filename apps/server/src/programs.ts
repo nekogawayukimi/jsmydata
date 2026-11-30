@@ -68,7 +68,12 @@ export interface RoutineInfo {
   altered?: string | null;
 }
 
-export async function listRoutines(conn: Connection, e: Engine, db: string, schema?: string): Promise<RoutineInfo[]> {
+export async function listRoutines(
+  conn: Connection,
+  e: Engine,
+  db: string,
+  schema?: string,
+): Promise<RoutineInfo[]> {
   if (e === 'mysql') {
     const r = await conn.query(
       `SELECT ROUTINE_NAME AS name, ROUTINE_TYPE AS kind, DTD_IDENTIFIER AS returns, DEFINER AS definer,
@@ -93,7 +98,9 @@ export async function listRoutines(conn: Connection, e: Engine, db: string, sche
       name: s(x.name),
       kind: s(x.kind),
       returns: s(x.returns),
-      args: (args.get(s(x.name)) ?? []).map((a) => (s(x.kind) === 'FUNCTION' ? a.replace(/^IN /, '') : a)).join(', '),
+      args: (args.get(s(x.name)) ?? [])
+        .map((a) => (s(x.kind) === 'FUNCTION' ? a.replace(/^IN /, '') : a))
+        .join(', '),
       definer: s(x.definer),
       security: s(x.security),
       comment: s(x.comment),
@@ -180,13 +187,18 @@ export async function routineDetail(
             AND ORDINAL_POSITION > 0 ORDER BY ORDINAL_POSITION`,
         [db, id, k],
       )
-    ).rows.map((p) => ({ mode: (s(p.mode) || 'IN') as RoutineParam['mode'], name: s(p.name), type: s(p.type) }));
+    ).rows.map((p) => ({
+      mode: (s(p.mode) || 'IN') as RoutineParam['mode'],
+      name: s(p.name),
+      type: s(p.type),
+    }));
     // Le corps d'information_schema peut être NULL sans privilège : on le reprend de SHOW CREATE.
     let body = s(info.body);
     if (!body && create) {
-      const m = /\)\s*(?:RETURNS[\s\S]*?)?(?:\s+(?:COMMENT\s+'(?:[^']|'')*'|LANGUAGE SQL|NOT DETERMINISTIC|DETERMINISTIC|CONTAINS SQL|NO SQL|READS SQL DATA|MODIFIES SQL DATA|SQL SECURITY (?:DEFINER|INVOKER)))*\s+([\s\S]*)$/i.exec(
-        create,
-      );
+      const m =
+        /\)\s*(?:RETURNS[\s\S]*?)?(?:\s+(?:COMMENT\s+'(?:[^']|'')*'|LANGUAGE SQL|NOT DETERMINISTIC|DETERMINISTIC|CONTAINS SQL|NO SQL|READS SQL DATA|MODIFIES SQL DATA|SQL SECURITY (?:DEFINER|INVOKER)))*\s+([\s\S]*)$/i.exec(
+          create,
+        );
       body = m?.[1] ?? '';
     }
     return {
@@ -261,7 +273,11 @@ export function routineSql(
     const params = f.params
       .filter((p) => p.name.trim())
       .map((p) =>
-        [f.kind === 'PROCEDURE' ? (p.mode === 'VARIADIC' ? 'IN' : p.mode) : '', q(e, p.name.trim()), checkType(p.type, p.name)]
+        [
+          f.kind === 'PROCEDURE' ? (p.mode === 'VARIADIC' ? 'IN' : p.mode) : '',
+          q(e, p.name.trim()),
+          checkType(p.type, p.name),
+        ]
           .filter(Boolean)
           .join(' '),
       )
@@ -277,7 +293,9 @@ export function routineSql(
     ].filter(Boolean);
     const out: string[] = [];
     if (opts.replace)
-      out.push(`DROP ${opts.replace.kind === 'FUNCTION' ? 'FUNCTION' : 'PROCEDURE'} IF EXISTS ${q(e, opts.replace.id)}`);
+      out.push(
+        `DROP ${opts.replace.kind === 'FUNCTION' ? 'FUNCTION' : 'PROCEDURE'} IF EXISTS ${q(e, opts.replace.id)}`,
+      );
     out.push(parts.join('\n'));
     return out;
   }
@@ -286,7 +304,11 @@ export function routineSql(
     const target = `${q(e, sch)}.${q(e, f.name.trim())}`;
     const params = f.params
       .filter((p) => p.type.trim())
-      .map((p) => [p.mode === 'IN' ? '' : p.mode, p.name.trim() ? q(e, p.name.trim()) : '', checkType(p.type, p.name)].filter(Boolean).join(' '))
+      .map((p) =>
+        [p.mode === 'IN' ? '' : p.mode, p.name.trim() ? q(e, p.name.trim()) : '', checkType(p.type, p.name)]
+          .filter(Boolean)
+          .join(' '),
+      )
       .join(', ');
     const lang = (f.language || 'plpgsql').trim();
     if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(lang)) throw new HttpError(400, 'BAD_LANGUAGE', 'Langage invalide.');
@@ -320,7 +342,12 @@ export function routineSql(
 }
 
 export function dropRoutineSql(e: Engine, id: string, kind: string, schema?: string): string {
-  const k = kind.toUpperCase() === 'PROCEDURE' ? 'PROCEDURE' : kind.toUpperCase() === 'AGGREGATE' ? 'AGGREGATE' : 'FUNCTION';
+  const k =
+    kind.toUpperCase() === 'PROCEDURE'
+      ? 'PROCEDURE'
+      : kind.toUpperCase() === 'AGGREGATE'
+        ? 'AGGREGATE'
+        : 'FUNCTION';
   if (e === 'mysql') return `DROP ${k} ${q(e, id)}`;
   const { name, args } = pgSignature(id);
   return `DROP ${k} ${q(e, schema ?? 'public')}.${q(e, name)}(${args})`;
@@ -417,7 +444,9 @@ export async function listEvents(conn: Connection, db: string) {
        FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ? ORDER BY EVENT_NAME`,
     [db],
   );
-  const sched = await conn.query('SELECT @@GLOBAL.event_scheduler AS v').catch(() => ({ rows: [{ v: 'UNKNOWN' }] }));
+  const sched = await conn
+    .query('SELECT @@GLOBAL.event_scheduler AS v')
+    .catch(() => ({ rows: [{ v: 'UNKNOWN' }] }));
   return {
     scheduler: s(sched.rows[0]?.v).toUpperCase(),
     events: r.rows.map((x) => ({
@@ -435,7 +464,11 @@ export async function listEvents(conn: Connection, db: string) {
   };
 }
 
-export async function eventDetail(conn: Connection, db: string, name: string): Promise<{ create: string; form: EventForm }> {
+export async function eventDetail(
+  conn: Connection,
+  db: string,
+  name: string,
+): Promise<{ create: string; form: EventForm }> {
   const e: Engine = 'mysql';
   const sc = await conn.query(`SHOW CREATE EVENT ${q(e, db)}.${q(e, name)}`, [], db);
   const x = (
@@ -491,7 +524,8 @@ export function eventSql(db: string, f: EventForm, replace?: string): string[] {
     if (f.starts) schedule += ` STARTS ${dateLit(f.starts, 'STARTS')}`;
     if (f.ends) schedule += ` ENDS ${dateLit(f.ends, 'ENDS')}`;
   }
-  const status = f.status === 'DISABLED' ? 'DISABLE' : f.status === 'SLAVESIDE_DISABLED' ? 'DISABLE ON SLAVE' : 'ENABLE';
+  const status =
+    f.status === 'DISABLED' ? 'DISABLE' : f.status === 'SLAVESIDE_DISABLED' ? 'DISABLE ON SLAVE' : 'ENABLE';
   const out: string[] = [];
   if (replace) out.push(`DROP EVENT IF EXISTS ${q(e, replace)}`);
   out.push(
@@ -586,7 +620,14 @@ export async function listTriggers(
   );
   return r.rows.map((x) => {
     const p = parseSqliteTrigger(s(x.sql));
-    return { name: s(x.name), table: s(x.tbl), timing: p.timing, event: p.events.join(' OR '), enabled: true, definer: '' };
+    return {
+      name: s(x.name),
+      table: s(x.tbl),
+      timing: p.timing,
+      event: p.events.join(' OR '),
+      enabled: true,
+      definer: '',
+    };
   });
 }
 
@@ -602,19 +643,23 @@ function parsePgTriggerDef(def: string) {
     timing: (m?.[1]?.toUpperCase() ?? 'BEFORE') as TriggerForm['timing'],
     events,
     columns: cols ? cols.split(',').map((c) => c.trim().replace(/^"|"$/g, '')) : undefined,
-    forEach: (/FOR EACH (ROW|STATEMENT)/i.exec(def)?.[1]?.toUpperCase() ?? 'STATEMENT') as TriggerForm['forEach'],
+    forEach: (/FOR EACH (ROW|STATEMENT)/i.exec(def)?.[1]?.toUpperCase() ??
+      'STATEMENT') as TriggerForm['forEach'],
     when: /\bWHEN \(([\s\S]*)\) EXECUTE/i.exec(def)?.[1],
     fn: /EXECUTE (?:FUNCTION|PROCEDURE) ([\s\S]+?)\(\)\s*$/i.exec(def)?.[1] ?? '',
   };
 }
 
 export function parseSqliteTrigger(sql: string) {
-  const head = /CREATE\s+(?:TEMP(?:ORARY)?\s+)?TRIGGER\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"(?:[^"]|"")+"|`[^`]+`|\[[^\]]+\]|\S+)\s+(BEFORE|AFTER|INSTEAD\s+OF)?\s*(INSERT|DELETE|UPDATE(?:\s+OF\s+([\s\S]+?))?)\s+ON\s+(?:"(?:[^"]|"")+"|`[^`]+`|\[[^\]]+\]|\S+)\s*(FOR\s+EACH\s+ROW)?\s*(?:WHEN\s+([\s\S]+?))?\s*BEGIN\s+([\s\S]*)END\s*;?\s*$/i.exec(
-    sql,
-  );
-  const ev = (head?.[2] ?? 'INSERT').toUpperCase().startsWith('UPDATE') ? 'UPDATE' : (head?.[2] ?? 'INSERT').toUpperCase();
+  const head =
+    /CREATE\s+(?:TEMP(?:ORARY)?\s+)?TRIGGER\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"(?:[^"]|"")+"|`[^`]+`|\[[^\]]+\]|\S+)\s+(BEFORE|AFTER|INSTEAD\s+OF)?\s*(INSERT|DELETE|UPDATE(?:\s+OF\s+([\s\S]+?))?)\s+ON\s+(?:"(?:[^"]|"")+"|`[^`]+`|\[[^\]]+\]|\S+)\s*(FOR\s+EACH\s+ROW)?\s*(?:WHEN\s+([\s\S]+?))?\s*BEGIN\s+([\s\S]*)END\s*;?\s*$/i.exec(
+      sql,
+    );
+  const ev = (head?.[2] ?? 'INSERT').toUpperCase().startsWith('UPDATE')
+    ? 'UPDATE'
+    : (head?.[2] ?? 'INSERT').toUpperCase();
   return {
-    timing: ((head?.[1] ?? 'BEFORE').toUpperCase().replace(/\s+/, ' ') as TriggerForm['timing']),
+    timing: (head?.[1] ?? 'BEFORE').toUpperCase().replace(/\s+/, ' ') as TriggerForm['timing'],
     events: [ev as TriggerForm['events'][number]],
     columns: head?.[3]?.split(',').map((c) => c.trim().replace(/^["`[]|["`\]]$/g, '')),
     when: head?.[5]?.trim(),
@@ -667,17 +712,38 @@ export async function triggerDetail(
     const p = parsePgTriggerDef(def);
     return {
       create: def,
-      form: { name, table: s(x.tbl), timing: p.timing, events: p.events, columns: p.columns, forEach: p.forEach, when: p.when, body: p.fn },
+      form: {
+        name,
+        table: s(x.tbl),
+        timing: p.timing,
+        events: p.events,
+        columns: p.columns,
+        forEach: p.forEach,
+        when: p.when,
+        body: p.fn,
+      },
     };
   }
   const x = (
-    await conn.query(`SELECT tbl_name AS tbl, sql FROM ${q(e, db)}.sqlite_master WHERE type = 'trigger' AND name = ?`, [name])
+    await conn.query(
+      `SELECT tbl_name AS tbl, sql FROM ${q(e, db)}.sqlite_master WHERE type = 'trigger' AND name = ?`,
+      [name],
+    )
   ).rows[0];
   if (!x) throw new HttpError(404, 'UNKNOWN_TRIGGER', `Déclencheur introuvable : ${name}`);
   const p = parseSqliteTrigger(s(x.sql));
   return {
     create: s(x.sql),
-    form: { name, table: s(x.tbl), timing: p.timing, events: p.events, columns: p.columns, when: p.when, body: p.body, forEach: 'ROW' },
+    form: {
+      name,
+      table: s(x.tbl),
+      timing: p.timing,
+      events: p.events,
+      columns: p.columns,
+      when: p.when,
+      body: p.body,
+      forEach: 'ROW',
+    },
   };
 }
 
@@ -696,8 +762,13 @@ export function triggerSql(
   const tref = tableSql(e, { db: e === 'sqlite' ? db : db, table: f.table.trim(), schema: opts.schema });
   if (e === 'mysql') {
     if (events.length !== 1 || events[0] === 'TRUNCATE')
-      throw new HttpError(400, 'BAD_EVENT', 'MySQL : un seul événement INSERT, UPDATE ou DELETE par déclencheur.');
-    if (f.timing === 'INSTEAD OF') throw new HttpError(400, 'BAD_TIMING', 'MySQL : BEFORE ou AFTER uniquement.');
+      throw new HttpError(
+        400,
+        'BAD_EVENT',
+        'MySQL : un seul événement INSERT, UPDATE ou DELETE par déclencheur.',
+      );
+    if (f.timing === 'INSTEAD OF')
+      throw new HttpError(400, 'BAD_TIMING', 'MySQL : BEFORE ou AFTER uniquement.');
     if (opts.replace) out.push(`DROP TRIGGER IF EXISTS ${q(e, opts.replace.name)}`);
     out.push(
       `CREATE ${definerSql(f.definer)}TRIGGER ${q(e, f.name.trim())} ${f.timing} ${events[0]} ON ${q(e, f.table.trim())}\nFOR EACH ROW ${f.body.trim()}`,
@@ -705,7 +776,9 @@ export function triggerSql(
     return out;
   }
   const evSql = events
-    .map((ev) => (ev === 'UPDATE' && f.columns?.length ? `UPDATE OF ${f.columns.map((c) => q(e, c)).join(', ')}` : ev))
+    .map((ev) =>
+      ev === 'UPDATE' && f.columns?.length ? `UPDATE OF ${f.columns.map((c) => q(e, c)).join(', ')}` : ev,
+    )
     .join(' OR ');
   if (e === 'postgres') {
     const sch = opts.schema ?? 'public';
@@ -714,7 +787,10 @@ export function triggerSql(
       .split('.')
       .map((p) => (/^"/.test(p) ? p : q(e, p)))
       .join('.');
-    if (opts.replace) out.push(`DROP TRIGGER IF EXISTS ${q(e, opts.replace.name)} ON ${q(e, sch)}.${q(e, opts.replace.table)}`);
+    if (opts.replace)
+      out.push(
+        `DROP TRIGGER IF EXISTS ${q(e, opts.replace.name)} ON ${q(e, sch)}.${q(e, opts.replace.table)}`,
+      );
     out.push(
       [
         `CREATE TRIGGER ${q(e, f.name.trim())} ${f.timing} ${evSql} ON ${q(e, sch)}.${q(e, f.table.trim())}`,
@@ -730,7 +806,11 @@ export function triggerSql(
   // SQLite
   if (opts.replace) out.push(`DROP TRIGGER IF EXISTS ${q(e, db)}.${q(e, opts.replace.name)}`);
   if (events.length !== 1 || events[0] === 'TRUNCATE')
-    throw new HttpError(400, 'BAD_EVENT', 'SQLite : un seul événement INSERT, UPDATE ou DELETE par déclencheur.');
+    throw new HttpError(
+      400,
+      'BAD_EVENT',
+      'SQLite : un seul événement INSERT, UPDATE ou DELETE par déclencheur.',
+    );
   let body = f.body.trim();
   if (!body.endsWith(';')) body += ';';
   out.push(
@@ -780,7 +860,13 @@ export interface PartitionInfo {
   comment: string;
 }
 
-export async function listPartitions(conn: Connection, e: Engine, db: string, table: string, schema?: string) {
+export async function listPartitions(
+  conn: Connection,
+  e: Engine,
+  db: string,
+  table: string,
+  schema?: string,
+) {
   if (e === 'mysql') {
     const r = await conn.query(
       `SELECT PARTITION_NAME AS name, SUBPARTITION_NAME AS sub, PARTITION_METHOD AS method,
@@ -801,7 +887,12 @@ export async function listPartitions(conn: Connection, e: Engine, db: string, ta
       indexLength: n(x.idx),
       comment: s(x.comment),
     }));
-    return { supported: true, partitioned: parts.length > 0, key: parts[0] ? `${parts[0].method} (${parts[0].expression})` : '', parts };
+    return {
+      supported: true,
+      partitioned: parts.length > 0,
+      key: parts[0] ? `${parts[0].method} (${parts[0].expression})` : '',
+      parts,
+    };
   }
   if (e === 'postgres') {
     const sch = schema ?? 'public';
@@ -813,7 +904,8 @@ export async function listPartitions(conn: Connection, e: Engine, db: string, ta
         db,
       )
     ).rows[0];
-    if (!head?.partitioned) return { supported: true, partitioned: false, key: '', parts: [] as PartitionInfo[] };
+    if (!head?.partitioned)
+      return { supported: true, partitioned: false, key: '', parts: [] as PartitionInfo[] };
     const r = await conn.query(
       `SELECT c.relname AS name, pg_get_expr(c.relpartbound, c.oid) AS bound, c.reltuples::bigint AS nrows,
               pg_table_size(c.oid) AS data, pg_indexes_size(c.oid) AS idx
@@ -844,7 +936,17 @@ export async function listPartitions(conn: Connection, e: Engine, db: string, ta
   return { supported: false, partitioned: false, key: '', parts: [] as PartitionInfo[] };
 }
 
-export const PARTITION_ACTIONS = ['ANALYZE', 'CHECK', 'OPTIMIZE', 'REBUILD', 'REPAIR', 'TRUNCATE', 'DROP', 'COALESCE', 'DETACH'] as const;
+export const PARTITION_ACTIONS = [
+  'ANALYZE',
+  'CHECK',
+  'OPTIMIZE',
+  'REBUILD',
+  'REPAIR',
+  'TRUNCATE',
+  'DROP',
+  'COALESCE',
+  'DETACH',
+] as const;
 export type PartitionAction = (typeof PARTITION_ACTIONS)[number];
 
 export function partitionActionSql(
@@ -857,15 +959,19 @@ export function partitionActionSql(
   if (e === 'mysql') {
     if (action === 'REMOVE') return [`ALTER TABLE ${t} REMOVE PARTITIONING`];
     if (action === 'DETACH') throw new HttpError(400, 'NOT_SUPPORTED', 'DETACH : PostgreSQL uniquement.');
-    if (action === 'COALESCE') return [`ALTER TABLE ${t} COALESCE PARTITION ${Math.max(1, partitions.length)}`];
-    if (!partitions.length) throw new HttpError(400, 'PARTITION_REQUIRED', 'Choisissez au moins une partition.');
+    if (action === 'COALESCE')
+      return [`ALTER TABLE ${t} COALESCE PARTITION ${Math.max(1, partitions.length)}`];
+    if (!partitions.length)
+      throw new HttpError(400, 'PARTITION_REQUIRED', 'Choisissez au moins une partition.');
     return [`ALTER TABLE ${t} ${action} PARTITION ${partitions.map((p) => q(e, p)).join(', ')}`];
   }
   if (e === 'postgres') {
     const sch = ref.schema ?? 'public';
-    if (action === 'DETACH') return partitions.map((p) => `ALTER TABLE ${t} DETACH PARTITION ${q(e, sch)}.${q(e, p)}`);
+    if (action === 'DETACH')
+      return partitions.map((p) => `ALTER TABLE ${t} DETACH PARTITION ${q(e, sch)}.${q(e, p)}`);
     if (action === 'DROP') return partitions.map((p) => `DROP TABLE ${q(e, sch)}.${q(e, p)}`);
-    if (action === 'TRUNCATE') return [`TRUNCATE ${partitions.map((p) => `${q(e, sch)}.${q(e, p)}`).join(', ')}`];
+    if (action === 'TRUNCATE')
+      return [`TRUNCATE ${partitions.map((p) => `${q(e, sch)}.${q(e, p)}`).join(', ')}`];
     if (action === 'ANALYZE') return partitions.map((p) => `ANALYZE ${q(e, sch)}.${q(e, p)}`);
     if (action === 'REBUILD') return partitions.map((p) => `REINDEX TABLE ${q(e, sch)}.${q(e, p)}`);
     throw new HttpError(400, 'NOT_SUPPORTED', `${action} : non disponible pour PostgreSQL.`);
@@ -881,14 +987,22 @@ export interface PartitioningForm {
 }
 
 /** PARTITION BY (MySQL) ou ADD PARTITION. */
-export function partitioningSql(e: Engine, ref: { db: string; table: string; schema?: string }, f: PartitioningForm, add = false): string[] {
+export function partitioningSql(
+  e: Engine,
+  ref: { db: string; table: string; schema?: string },
+  f: PartitioningForm,
+  add = false,
+): string[] {
   const t = tableSql(e, ref);
   if (e === 'postgres') {
     // Création d'une partition : CREATE TABLE … PARTITION OF … FOR VALUES …
     const sch = ref.schema ?? 'public';
     return f.partitions
       .filter((p) => p.name.trim())
-      .map((p) => `CREATE TABLE ${q(e, sch)}.${q(e, p.name.trim())} PARTITION OF ${t} ${/^\s*(FOR VALUES|DEFAULT)/i.test(p.values) ? p.values.trim() : `FOR VALUES ${p.values.trim()}`}`);
+      .map(
+        (p) =>
+          `CREATE TABLE ${q(e, sch)}.${q(e, p.name.trim())} PARTITION OF ${t} ${/^\s*(FOR VALUES|DEFAULT)/i.test(p.values) ? p.values.trim() : `FOR VALUES ${p.values.trim()}`}`,
+      );
   }
   if (e !== 'mysql') throw new HttpError(400, 'NOT_SUPPORTED', 'Partitions non disponibles pour SQLite.');
   const hashLike = /HASH|KEY/.test(f.method);

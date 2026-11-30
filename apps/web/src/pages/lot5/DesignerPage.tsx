@@ -43,7 +43,10 @@ function autoLayout(d: DesignerResult): Pos {
 /** Onglet « Concepteur » : schéma relationnel déplaçable, création de relations. */
 export function DesignerPage() {
   const { srv, db, schema } = usePlace();
-  const q = useQuery({ queryKey: ['l5', srv, 'designer', db, schema ?? ''], queryFn: () => lot5.designer(srv, db, schema) });
+  const q = useQuery({
+    queryKey: ['l5', srv, 'designer', db, schema ?? ''],
+    queryFn: () => lot5.designer(srv, db, schema),
+  });
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorMessage error={q.error} />;
   return <Designer key={q.dataUpdatedAt} d={q.data!} />;
@@ -130,10 +133,16 @@ function Designer({ d }: { d: DesignerResult }) {
     setLinkMode(false);
     setMsg(null);
     if (from.table === table && from.column === column) return;
-    const ok = window.confirm(t('l5.designer.confirmRelation', { from: `${from.table}.${from.column}`, to: `${table}.${column}` }));
+    const ok = window.confirm(
+      t('l5.designer.confirmRelation', { from: `${from.table}.${from.column}`, to: `${table}.${column}` }),
+    );
     if (!ok) return;
     try {
-      await ddl.addForeignKey(srv, db, from.table, schema, { columns: [from.column], refTable: table, refColumns: [column] });
+      await ddl.addForeignKey(srv, db, from.table, schema, {
+        columns: [from.column],
+        refTable: table,
+        refColumns: [column],
+      });
       setMsg(t('l5.designer.relationCreated'));
       await qc.invalidateQueries({ queryKey: key });
     } catch (err) {
@@ -176,7 +185,10 @@ function Designer({ d }: { d: DesignerResult }) {
       );
     }
     const maxX = Math.max(800, ...Object.values(pos).map((p) => p.x + BOX_W + 40));
-    const maxY = Math.max(600, ...d.tables.map((tb) => (pos[tb.name]?.y ?? 0) + HEAD_H + tb.columns.length * ROW_H + 40));
+    const maxY = Math.max(
+      600,
+      ...d.tables.map((tb) => (pos[tb.name]?.y ?? 0) + HEAD_H + tb.columns.length * ROW_H + 40),
+    );
     const lines = el.innerHTML;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${maxX}" height="${maxY}" viewBox="0 0 ${maxX} ${maxY}"><rect width="100%" height="100%" fill="#fff"/>${lines}${parts.join('')}</svg>`;
     const a = document.createElement('a');
@@ -187,7 +199,10 @@ function Designer({ d }: { d: DesignerResult }) {
   };
 
   const width = Math.max(1200, ...Object.values(pos).map((p) => p.x + BOX_W + 100));
-  const height = Math.max(700, ...d.tables.map((tb) => (pos[tb.name]?.y ?? 0) + HEAD_H + tb.columns.length * ROW_H + 100));
+  const height = Math.max(
+    700,
+    ...d.tables.map((tb) => (pos[tb.name]?.y ?? 0) + HEAD_H + tb.columns.length * ROW_H + 100),
+  );
 
   return (
     <section className="designer">
@@ -229,17 +244,27 @@ function Designer({ d }: { d: DesignerResult }) {
             {t('l5.designer.createRelation')}
           </button>
         ) : null}
-        <button type="button" onClick={() => setZoom(Math.max(0.4, +(zoom - 0.1).toFixed(1)))} aria-label={t('l5.designer.zoomOut')}>
+        <button
+          type="button"
+          onClick={() => setZoom(Math.max(0.4, +(zoom - 0.1).toFixed(1)))}
+          aria-label={t('l5.designer.zoomOut')}
+        >
           −
         </button>
         <span className="help">{Math.round(zoom * 100)} %</span>
-        <button type="button" onClick={() => setZoom(Math.min(2, +(zoom + 0.1).toFixed(1)))} aria-label={t('l5.designer.zoomIn')}>
+        <button
+          type="button"
+          onClick={() => setZoom(Math.min(2, +(zoom + 0.1).toFixed(1)))}
+          aria-label={t('l5.designer.zoomIn')}
+        >
           +
         </button>
         <button type="button" onClick={exportSvg}>
           {t('l5.designer.exportSvg')}
         </button>
-        <span className="help">{t('l5.designer.count', { tables: d.tables.length, relations: d.relations.length })}</span>
+        <span className="help">
+          {t('l5.designer.count', { tables: d.tables.length, relations: d.relations.length })}
+        </span>
       </div>
       {error ? <ErrorMessage error={error} /> : null}
       {msg ? <Message kind="notice">{msg}</Message> : null}
@@ -265,7 +290,15 @@ function Designer({ d }: { d: DesignerResult }) {
         onPointerLeave={onPointerUp}
       >
         <div className="designer-stage" style={{ width: width * zoom, height: height * zoom }}>
-          <div style={{ transform: `scale(${zoom})`, transformOrigin: '0 0', width, height, position: 'relative' }}>
+          <div
+            style={{
+              transform: `scale(${zoom})`,
+              transformOrigin: '0 0',
+              width,
+              height,
+              position: 'relative',
+            }}
+          >
             <svg className="designer-lines" width={width} height={height}>
               {d.relations
                 .filter((r) => !r.external)
@@ -284,8 +317,18 @@ function Designer({ d }: { d: DesignerResult }) {
                   const color = selRel === r ? '#d9822b' : '#2f6fb0';
                   return (
                     <g key={i} className="designer-rel" onClick={() => setSelRel(r)}>
-                      <path d={`M ${a.x} ${a.y} C ${c1} ${a.y}, ${c2} ${b.y}, ${b.x} ${b.y}`} fill="none" stroke="transparent" strokeWidth={10} />
-                      <path d={`M ${a.x} ${a.y} C ${c1} ${a.y}, ${c2} ${b.y}, ${b.x} ${b.y}`} fill="none" stroke={color} strokeWidth={1.6} />
+                      <path
+                        d={`M ${a.x} ${a.y} C ${c1} ${a.y}, ${c2} ${b.y}, ${b.x} ${b.y}`}
+                        fill="none"
+                        stroke="transparent"
+                        strokeWidth={10}
+                      />
+                      <path
+                        d={`M ${a.x} ${a.y} C ${c1} ${a.y}, ${c2} ${b.y}, ${b.x} ${b.y}`}
+                        fill="none"
+                        stroke={color}
+                        strokeWidth={1.6}
+                      />
                       <circle cx={b.x} cy={b.y} r={3.5} fill={color} />
                       <rect x={a.x - 3} y={a.y - 3} width={6} height={6} fill={color} />
                     </g>
@@ -296,7 +339,11 @@ function Designer({ d }: { d: DesignerResult }) {
               const p = pos[tb.name];
               if (!p) return null;
               return (
-                <div key={tb.name} className={`designer-table kind-${tb.kind}`} style={{ left: p.x, top: p.y, width: BOX_W }}>
+                <div
+                  key={tb.name}
+                  className={`designer-table kind-${tb.kind}`}
+                  style={{ left: p.x, top: p.y, width: BOX_W }}
+                >
                   <div className="designer-head" onPointerDown={(e) => onPointerDown(e, tb.name)}>
                     <button
                       type="button"
@@ -323,11 +370,14 @@ function Designer({ d }: { d: DesignerResult }) {
                       {tb.columns.map((c) => (
                         <li
                           key={c.name}
-                          className={linking?.table === tb.name && linking.column === c.name ? 'picked' : undefined}
+                          className={
+                            linking?.table === tb.name && linking.column === c.name ? 'picked' : undefined
+                          }
                           onClick={() => void pickColumn(tb.name, c.name)}
                           title={`${c.type}${c.nullable ? ' NULL' : ' NOT NULL'}`}
                         >
-                          {c.primaryKey ? <Icon name="key" size={11} /> : <Icon name="column" size={11} />} {c.name}
+                          {c.primaryKey ? <Icon name="key" size={11} /> : <Icon name="column" size={11} />}{' '}
+                          {c.name}
                           <span className="designer-type">{c.type}</span>
                         </li>
                       ))}

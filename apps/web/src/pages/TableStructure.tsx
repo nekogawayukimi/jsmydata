@@ -11,7 +11,9 @@ import { formatBytes, formatNumber } from '../format';
 import { paths } from '../routes';
 import { useCurrentServer } from '../session';
 
-const PartitionsPanel = lazy(() => import('./lot5/ProgramsPages').then((m) => ({ default: m.PartitionsPanel })));
+const PartitionsPanel = lazy(() =>
+  import('./lot5/ProgramsPages').then((m) => ({ default: m.PartitionsPanel })),
+);
 
 const quote = (engine: string, n: string) =>
   engine === 'mysql' ? '`' + n.replaceAll('`', '``') + '`' : '"' + n.replaceAll('"', '""') + '"';
@@ -52,11 +54,15 @@ export function TableStructure() {
         </fieldset>
       )}
       <p className="link-bar">
-        <Link to={`/server/${encodeURIComponent(server.id)}/db/${encodeURIComponent(db)}/table/${encodeURIComponent(table)}/transformations${schema ? `?schema=${encodeURIComponent(schema)}` : ''}`}>
+        <Link
+          to={`/server/${encodeURIComponent(server.id)}/db/${encodeURIComponent(db)}/table/${encodeURIComponent(table)}/transformations${schema ? `?schema=${encodeURIComponent(schema)}` : ''}`}
+        >
           {t('l5.transform.link')}
         </Link>
         {isTable ? (
-          <Link to={`/server/${encodeURIComponent(server.id)}/db/${encodeURIComponent(db)}/table/${encodeURIComponent(table)}/normalize${schema ? `?schema=${encodeURIComponent(schema)}` : ''}`}>
+          <Link
+            to={`/server/${encodeURIComponent(server.id)}/db/${encodeURIComponent(db)}/table/${encodeURIComponent(table)}/normalize${schema ? `?schema=${encodeURIComponent(schema)}` : ''}`}
+          >
             {t('l5.normalize.link')}
           </Link>
         ) : null}
