@@ -35,6 +35,20 @@ const PrivilegesPage = lazy(() =>
 const CharsetsPage = lazy(() => import('./pages/admin/InfoPages').then((m) => ({ default: m.CharsetsPage })));
 const EnginesPage = lazy(() => import('./pages/admin/InfoPages').then((m) => ({ default: m.EnginesPage })));
 const PluginsPage = lazy(() => import('./pages/admin/InfoPages').then((m) => ({ default: m.PluginsPage })));
+const L5 = {
+  Routines: lazy(() => import('./pages/lot5/ProgramsPages').then((m) => ({ default: m.RoutinesPage }))),
+  Events: lazy(() => import('./pages/lot5/ProgramsPages').then((m) => ({ default: m.EventsPage }))),
+  Triggers: lazy(() => import('./pages/lot5/ProgramsPages').then((m) => ({ default: m.TriggersPage }))),
+  Settings: lazy(() => import('./pages/lot5/SettingsPage').then((m) => ({ default: m.SettingsPage }))),
+  Designer: lazy(() => import('./pages/lot5/DesignerPage').then((m) => ({ default: m.DesignerPage }))),
+  Qbe: lazy(() => import('./pages/lot5/QbePage').then((m) => ({ default: m.QbePage }))),
+  Central: lazy(() => import('./pages/lot5/DbToolsPages').then((m) => ({ default: m.CentralColumnsPage }))),
+  TrackingDb: lazy(() => import('./pages/lot5/DbToolsPages').then((m) => ({ default: m.TrackingDbPage }))),
+  TrackingTable: lazy(() => import('./pages/lot5/DbToolsPages').then((m) => ({ default: m.TrackingTablePage }))),
+  Transformations: lazy(() => import('./pages/lot5/DbToolsPages').then((m) => ({ default: m.TransformationsPage }))),
+  Normalize: lazy(() => import('./pages/lot5/DbToolsPages').then((m) => ({ default: m.NormalizePage }))),
+  Setup: lazy(() => import('./pages/lot5/SetupPage').then((m) => ({ default: m.SetupPage }))),
+};
 const BinlogPage = lazy(() => import('./pages/admin/InfoPages').then((m) => ({ default: m.BinlogPage })));
 
 function TabPage<K extends string>({
@@ -59,6 +73,14 @@ function TabPage<K extends string>({
 const router = createBrowserRouter([
   { path: '/login', element: <Login /> },
   {
+    path: '/setup',
+    element: (
+      <Suspense fallback={<Loading />}>
+        <L5.Setup />
+      </Suspense>
+    ),
+  },
+  {
     path: '/',
     element: <Layout />,
     children: [
@@ -82,6 +104,7 @@ const router = createBrowserRouter([
               engines: () => <EnginesPage />,
               plugins: () => <PluginsPage />,
               binlog: () => <BinlogPage />,
+              settings: () => <L5.Settings />,
             }}
           />
         ),
@@ -89,6 +112,22 @@ const router = createBrowserRouter([
       { path: 'server/:srv/db/:db/create-table', element: <CreateTable /> },
       { path: 'server/:srv/db/:db/create-view', element: <CreateView /> },
       { path: 'server/:srv/db/:db/table/:table/columns', element: <TableColumns /> },
+      {
+        path: 'server/:srv/db/:db/table/:table/transformations',
+        element: (
+          <Suspense fallback={<Loading />}>
+            <L5.Transformations />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'server/:srv/db/:db/table/:table/normalize',
+        element: (
+          <Suspense fallback={<Loading />}>
+            <L5.Normalize />
+          </Suspense>
+        ),
+      },
       {
         path: 'server/:srv/db/:db/:tab',
         element: (
@@ -102,6 +141,13 @@ const router = createBrowserRouter([
               export: () => <ExportPage scope="database" />,
               import: () => <ImportPage scope="database" />,
               privileges: () => <PrivilegesPage scope="database" />,
+              query: () => <L5.Qbe />,
+              routines: () => <L5.Routines />,
+              events: () => <L5.Events />,
+              triggers: () => <L5.Triggers />,
+              tracking: () => <L5.TrackingDb />,
+              designer: () => <L5.Designer />,
+              central: () => <L5.Central />,
             }}
           />
         ),
@@ -121,6 +167,8 @@ const router = createBrowserRouter([
               export: () => <ExportPage scope="table" />,
               import: () => <ImportPage scope="table" />,
               privileges: () => <PrivilegesPage scope="table" />,
+              tracking: () => <L5.TrackingTable />,
+              triggers: () => <L5.Triggers />,
             }}
           />
         ),

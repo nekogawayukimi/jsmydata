@@ -1,6 +1,6 @@
 import type { FkAction, IndexKind } from '@jsmydata/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, ddl, type TableStructure as Structure } from '../api';
@@ -10,6 +10,8 @@ import { ErrorMessage, Loading } from '../components/Message';
 import { formatBytes, formatNumber } from '../format';
 import { paths } from '../routes';
 import { useCurrentServer } from '../session';
+
+const PartitionsPanel = lazy(() => import('./lot5/ProgramsPages').then((m) => ({ default: m.PartitionsPanel })));
 
 const quote = (engine: string, n: string) =>
   engine === 'mysql' ? '`' + n.replaceAll('`', '``') + '`' : '"' + n.replaceAll('"', '""') + '"';
@@ -39,6 +41,9 @@ export function TableStructure() {
         <>
           <IndexesSection s={s} db={db} table={table} schema={schema} d={d} />
           <RelationsSection s={s} db={db} table={table} schema={schema} d={d} />
+          <Suspense fallback={null}>
+            <PartitionsPanel />
+          </Suspense>
         </>
       ) : (
         <fieldset className="panel">
@@ -46,6 +51,17 @@ export function TableStructure() {
           <pre className="sql-box">{s.detail.viewDefinition}</pre>
         </fieldset>
       )}
+      <p className="link-bar">
+        <Link to={`/server/${encodeURIComponent(server.id)}/db/${encodeURIComponent(db)}/table/${encodeURIComponent(table)}/transformations${schema ? `?schema=${encodeURIComponent(schema)}` : ''}`}>
+          {t('l5.transform.link')}
+        </Link>
+        {isTable ? (
+          <Link to={`/server/${encodeURIComponent(server.id)}/db/${encodeURIComponent(db)}/table/${encodeURIComponent(table)}/normalize${schema ? `?schema=${encodeURIComponent(schema)}` : ''}`}>
+            {t('l5.normalize.link')}
+          </Link>
+        ) : null}
+        <Link to={paths.table(server.id, db, table, 'tracking', schema)}>{t('l5.tracking.link')}</Link>
+      </p>
       <InfoSection s={s} />
       <ShowCreate srv={server.id} db={db} table={table} schema={schema} />
     </section>

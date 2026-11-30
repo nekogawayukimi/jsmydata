@@ -9,7 +9,6 @@ import { HttpError } from './errors.js';
  * Le SQL est construit ici (identifiants échappés) ; le corps saisi par l'utilisateur est repris tel quel.
  */
 
-type Row = Record<string, unknown>;
 const s = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 

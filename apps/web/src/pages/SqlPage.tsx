@@ -10,9 +10,12 @@ import { ErrorMessage, Loading, Message } from '../components/Message';
 import { Pager, ResultBanner, ResultGrid } from '../components/ResultGrid';
 import type { SqlEditorHandle } from '../components/SqlEditor';
 import { summarize, useHistory } from '../history';
+import { usePrefs } from '../prefs';
+import { BookmarkList, BookmarkSave } from './lot5/Bookmarks';
 import { useCurrentServer, useServers } from '../session';
 
 const SqlEditor = lazy(() => import('../components/SqlEditor'));
+const ResultChart = lazy(() => import('./lot5/ResultChart').then((m) => ({ default: m.ResultChart })));
 
 const quote = (engine: Engine, name: string) =>
   engine === 'mysql' ? '`' + name.replaceAll('`', '``') + '`' : '"' + name.replaceAll('"', '""') + '"';
@@ -59,6 +62,8 @@ function SqlPageInner() {
   const schema = search.get('schema') ?? undefined;
   const engine = server.engine;
   const history = useHistory();
+  const prefs = usePrefs();
+  const [charts, setCharts] = useState<Set<number>>(new Set());
 
   const columns = useQuery({
     queryKey: ['nav', server.id, 'columns', db, schema ?? '', table],
@@ -94,6 +99,7 @@ function SqlPageInner() {
     if (!query || running) return;
     if (
       paging.offset === 0 &&
+      prefs.ConfirmDangerous &&
       isDestructive(query, engine) &&
       !window.confirm(t('sql.confirmDestructive', { sql: query }))
     )
@@ -222,7 +228,18 @@ function SqlPageInner() {
             {running ? t('sql.running') : t('sql.run')}
           </button>
         </div>
+        <BookmarkSave srv={server.id} db={db} sql={sql} />
       </fieldset>
+
+      <BookmarkList
+        srv={server.id}
+        db={db}
+        onUse={(q) => setSql(q)}
+        onRun={(q) => {
+          setSql(q);
+          void run(q, { ...page, offset: 0, showAll: false });
+        }}
+      />
 
       {running && !response ? <Loading /> : null}
       {error ? <ErrorMessage error={error} /> : null}
@@ -251,6 +268,28 @@ function SqlPageInner() {
                     />
                   ) : null}
                   <ResultGrid result={r} srv={server.id} onChanged={() => void run(lastRun, page)} />
+                  {prefs.ShowCharts && (r.rows?.length ?? 0) > 0 ? (
+                    <p className="link-bar">
+                      <button
+                        type="button"
+                        className="link-button"
+                        aria-expanded={charts.has(i)}
+                        onClick={() => {
+                          const next = new Set(charts);
+                          if (next.has(i)) next.delete(i);
+                          else next.add(i);
+                          setCharts(next);
+                        }}
+                      >
+                        {charts.has(i) ? t('l5.chart.hide') : t('l5.chart.show')}
+                      </button>
+                    </p>
+                  ) : null}
+                  {charts.has(i) ? (
+                    <Suspense fallback={<Loading />}>
+                      <ResultChart result={r} />
+                    </Suspense>
+                  ) : null}
                 </>
               ) : null}
             </div>

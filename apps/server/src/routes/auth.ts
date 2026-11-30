@@ -8,7 +8,7 @@ import {
 import { getDialect, type Connection } from '@jsmydata/sql';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import type { ServerConfig } from '../config.js';
+import { isLoopback, type ServerConfig } from '../config.js';
 import type { Context, Credentials } from '../context.js';
 import { sessionCookieName } from '../cookie.js';
 import { listSqliteFiles } from '../detect.js';
@@ -97,7 +97,7 @@ export function authRoutes(ctx: Context): Router {
     logger.info({ ip, server: server.id, user: creds.user }, 'connexion réussie');
   };
 
-  r.get('/servers', (_req, res) => {
+  r.get('/servers', (req, res) => {
     const list: PublicServer[] = ctx.servers.map((s) => ({
       id: s.id!,
       verbose: s.verbose ?? (s.engine === 'sqlite' ? 'SQLite' : `${s.host ?? 'localhost'}`),
@@ -116,6 +116,8 @@ export function authRoutes(ctx: Context): Router {
       defaultConfig: ctx.defaultConfig,
       allowArbitrary: ctx.allowArbitrary,
       maxRows: config.MaxRows,
+      defaultTheme: config.ThemeDefault,
+      setup: ctx.defaultConfig || (config.SetupEnabled && isLoopback((req.ip ?? '').replace(/^::ffff:/, ''))),
     };
     res.json(body);
   });

@@ -61,7 +61,15 @@ export interface ServersResponse {
   allowArbitrary: boolean;
   /** Nombre de lignes par page par défaut (MaxRows). */
   maxRows: number;
+  /** Thème par défaut (ThemeDefault). */
+  defaultTheme: string;
+  /** Assistant de configuration accessible (/setup). */
+  setup: boolean;
 }
+
+/** Thèmes livrés (équivalents de pmahomme, original, metro et bootstrap de phpMyAdmin). */
+export const THEMES = ['jmd-default', 'jmd-original', 'jmd-metro', 'jmd-bootstrap'] as const;
+export type ThemeName = (typeof THEMES)[number];
 
 export type ColorMode = 'auto' | 'light' | 'dark';
 
