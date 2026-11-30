@@ -1,3 +1,4 @@
+import l5 from './l5.fr';
 const fr = {
   app: { name: 'JsMyData' },
   login: {
@@ -1224,6 +1225,7 @@ const fr = {
       confirmDrop: 'Supprimer la politique {{name}} ?',
     },
   },
+  l5,
   common: { loading: 'Chargement…', error: 'Erreur', retry: 'Réessayer' },
 };
 

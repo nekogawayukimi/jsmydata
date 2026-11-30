@@ -8,12 +8,13 @@ import {
 import { getDialect, type Connection } from '@jsmydata/sql';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import type { ServerConfig } from '../config.js';
+import { isLoopback, type ServerConfig } from '../config.js';
 import type { Context, Credentials } from '../context.js';
 import { sessionCookieName } from '../cookie.js';
 import { listSqliteFiles } from '../detect.js';
 import { HttpError } from '../errors.js';
 import { verifySignonToken } from '../signon.js';
+import { verifyTotp } from '../twofactor.js';
 
 const loginSchema = z.object({
   server: z.string().min(1),
@@ -23,6 +24,7 @@ const loginSchema = z.object({
   host: z.string().max(255).optional(),
   port: z.coerce.number().int().min(1).max(65535).optional(),
   engine: z.enum(['mysql', 'postgres']).optional(),
+  otp: z.string().max(16).optional(),
 });
 
 /** Connexion, déconnexion et modes d'authentification (cookie, config, http, signon). */
@@ -49,6 +51,7 @@ export function authRoutes(ctx: Context): Router {
     server: ServerConfig,
     creds: Credentials,
     displayUser: string,
+    otp?: string,
   ) => {
     const ip = req.ip ?? 'unknown';
     if (tooManyFailures(ip)) {
@@ -67,6 +70,25 @@ export function authRoutes(ctx: Context): Router {
       logger.warn({ ip, server: server.id, user: creds.user }, 'échec de connexion');
       throw err;
     }
+    // Double authentification : demandée après la vérification du mot de passe (comme phpMyAdmin).
+    const tf =
+      server.engine !== 'sqlite' ? ctx.storage?.getTwoFactor(ctx.ownerKey(server, displayUser)) : undefined;
+    if (tf?.enabled) {
+      if (!otp) {
+        await conn.close().catch(() => undefined);
+        throw new HttpError(
+          401,
+          'TWOFACTOR_REQUIRED',
+          'Saisissez le code de votre application d’authentification.',
+        );
+      }
+      if (!verifyTotp(tf.secret, otp)) {
+        await conn.close().catch(() => undefined);
+        recordFailure(ip);
+        logger.warn({ ip, server: server.id, user: creds.user }, 'code de double authentification invalide');
+        throw new HttpError(401, 'TWOFACTOR_INVALID', 'Code de double authentification invalide.');
+      }
+    }
     const previous = { logins: req.session.logins ?? {}, arbitrary: req.session.arbitrary };
     const oldId = req.sessionID;
     await new Promise<void>((ok, ko) => req.session.regenerate((e) => (e ? ko(e) : ok())));
@@ -80,7 +102,7 @@ export function authRoutes(ctx: Context): Router {
     logger.info({ ip, server: server.id, user: creds.user }, 'connexion réussie');
   };
 
-  r.get('/servers', (_req, res) => {
+  r.get('/servers', (req, res) => {
     const list: PublicServer[] = ctx.servers.map((s) => ({
       id: s.id!,
       verbose: s.verbose ?? (s.engine === 'sqlite' ? 'SQLite' : `${s.host ?? 'localhost'}`),
@@ -99,6 +121,8 @@ export function authRoutes(ctx: Context): Router {
       defaultConfig: ctx.defaultConfig,
       allowArbitrary: ctx.allowArbitrary,
       maxRows: config.MaxRows,
+      defaultTheme: config.ThemeDefault,
+      setup: ctx.defaultConfig || (config.SetupEnabled && isLoopback((req.ip ?? '').replace(/^::ffff:/, ''))),
     };
     res.json(body);
   });
@@ -126,7 +150,7 @@ export function authRoutes(ctx: Context): Router {
     const password = body.password ?? '';
     ctx.checkLoginRules(server, user, password);
     const display = server.engine === 'sqlite' ? (body.file ?? server.file ?? '') : user;
-    await completeLogin(req, server, { user, password, file: body.file }, display);
+    await completeLogin(req, server, { user, password, file: body.file }, display, body.otp);
     res.json(ctx.me(req));
   });
 

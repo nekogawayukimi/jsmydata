@@ -20,6 +20,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
+      - name: Script d'installation
+        run: bash -n scripts/install.sh && shellcheck -S warning scripts/install.sh
 
   test:
     name: Tests (${{ matrix.db }})

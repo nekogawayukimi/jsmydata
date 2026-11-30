@@ -1,3 +1,4 @@
+import l5 from './l5.en';
 import type { Messages } from './fr';
 
 const en: Messages = {
@@ -1220,6 +1221,7 @@ const en: Messages = {
       confirmDrop: 'Drop policy {{name}}?',
     },
   },
+  l5,
   common: { loading: 'Loading…', error: 'Error', retry: 'Retry' },
 };
 

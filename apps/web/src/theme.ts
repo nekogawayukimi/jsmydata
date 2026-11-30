@@ -1,7 +1,17 @@
-import type { ColorMode } from '@jsmydata/shared';
+import { THEMES, type ColorMode, type ThemeName } from '@jsmydata/shared';
 import { create } from 'zustand';
 
 const STORAGE_KEY = 'jsmydata.colorMode';
+const SKIN_KEY = 'jsmydata.theme';
+
+function readSkin(): ThemeName | null {
+  try {
+    const v = globalThis.localStorage?.getItem(SKIN_KEY);
+    return v && (THEMES as readonly string[]).includes(v) ? (v as ThemeName) : null;
+  } catch {
+    return null;
+  }
+}
 
 function readStored(): ColorMode | null {
   try {
@@ -39,7 +49,10 @@ interface ThemeState {
   /** Choix imposé par l'administrateur (ThemeColorModeAllowChange = false). */
   locked: boolean;
   setMode: (mode: ColorMode) => void;
-  applyServerDefaults: (defaultMode: ColorMode, allowChange: boolean) => void;
+  applyServerDefaults: (defaultMode: ColorMode, allowChange: boolean, defaultTheme?: string) => void;
+  /** Thème (habillage) : jmd-default, jmd-original, jmd-metro, jmd-bootstrap. */
+  skin: ThemeName;
+  setSkin: (skin: ThemeName) => void;
 }
 
 export const useTheme = create<ThemeState>((set, get) => ({
@@ -50,10 +63,21 @@ export const useTheme = create<ThemeState>((set, get) => ({
     writeStored(mode);
     set({ mode });
   },
-  applyServerDefaults: (defaultMode, allowChange) => {
+  applyServerDefaults: (defaultMode, allowChange, defaultTheme) => {
     if (!allowChange) set({ mode: defaultMode, locked: true });
     else if (!readStored()) set({ mode: defaultMode, locked: false });
     else set({ locked: false });
+    if (!readSkin() && defaultTheme && (THEMES as readonly string[]).includes(defaultTheme))
+      set({ skin: defaultTheme as ThemeName });
+  },
+  skin: readSkin() ?? 'jmd-default',
+  setSkin: (skin) => {
+    try {
+      globalThis.localStorage?.setItem(SKIN_KEY, skin);
+    } catch {
+      /* stockage indisponible */
+    }
+    set({ skin });
   },
 }));
 
@@ -64,6 +88,7 @@ export function bindThemeToDocument(): () => void {
   const apply = () => {
     const resolved = resolveColorMode(useTheme.getState().mode, Boolean(media?.matches));
     root.dataset.theme = resolved;
+    root.dataset.skin = useTheme.getState().skin;
     root.style.colorScheme = resolved;
   };
   apply();

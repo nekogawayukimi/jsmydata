@@ -88,7 +88,7 @@ export const SERVER_TABS: TabDef<ServerTab>[] = [
   { key: 'users', label: 'users', lot: 0, requires: 'users', engineLabels: { postgres: 'roles' } },
   { key: 'export', label: 'export', lot: 0 },
   { key: 'import', label: 'import', lot: 0 },
-  { key: 'settings', label: 'settings', lot: 5 },
+  { key: 'settings', label: 'settings', lot: 0 },
   { key: 'replication', label: 'replication', lot: 0, requires: 'replication' },
   {
     key: 'variables',
@@ -107,17 +107,17 @@ export const DATABASE_TABS: TabDef<DatabaseTab>[] = [
   { key: 'structure', label: 'structure', lot: 0 },
   { key: 'sql', label: 'sql', lot: 0 },
   { key: 'search', label: 'search', lot: 0 },
-  { key: 'query', label: 'query', lot: 5 },
+  { key: 'query', label: 'query', lot: 0 },
   { key: 'export', label: 'export', lot: 0 },
   { key: 'import', label: 'import', lot: 0 },
   { key: 'operations', label: 'operations', lot: 0 },
   { key: 'privileges', label: 'privileges', lot: 0, requires: 'users' },
-  { key: 'routines', label: 'routines', lot: 5, requires: 'routines' },
-  { key: 'events', label: 'events', lot: 5, requires: 'events' },
-  { key: 'triggers', label: 'triggers', lot: 5, requires: 'triggers' },
-  { key: 'tracking', label: 'tracking', lot: 5 },
-  { key: 'designer', label: 'designer', lot: 5 },
-  { key: 'central', label: 'central', lot: 5 },
+  { key: 'routines', label: 'routines', lot: 0, requires: 'routines' },
+  { key: 'events', label: 'events', lot: 0, requires: 'events' },
+  { key: 'triggers', label: 'triggers', lot: 0, requires: 'triggers' },
+  { key: 'tracking', label: 'tracking', lot: 0 },
+  { key: 'designer', label: 'designer', lot: 0 },
+  { key: 'central', label: 'central', lot: 0 },
 ];
 
 export const TABLE_TABS: TabDef<TableTab>[] = [
@@ -130,8 +130,8 @@ export const TABLE_TABS: TabDef<TableTab>[] = [
   { key: 'import', label: 'import', lot: 0 },
   { key: 'privileges', label: 'privileges', lot: 0, requires: 'users' },
   { key: 'operations', label: 'operations', lot: 0 },
-  { key: 'tracking', label: 'tracking', lot: 5 },
-  { key: 'triggers', label: 'triggers', lot: 5, requires: 'triggers' },
+  { key: 'tracking', label: 'tracking', lot: 0 },
+  { key: 'triggers', label: 'triggers', lot: 0, requires: 'triggers' },
 ];
 
 export function visibleTabs<K extends string>(

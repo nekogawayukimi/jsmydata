@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../api';
+import { lot5 } from '../api5';
+import { usePrefs } from '../prefs';
 import { paths } from '../routes';
 import { useMe } from '../session';
 import { Icon } from './Icon';
@@ -88,10 +90,68 @@ export function NavigationPanel({ onLogout }: { onLogout: () => void }) {
         />
       </div>
 
+      {server ? <Shortcuts server={server} /> : null}
+
       {server ? (
         <DatabaseTree key={`${server.id}-${collapseSignal}`} server={server} filter={filter} />
       ) : null}
     </nav>
+  );
+}
+
+/** Tables favorites et récentes (stockage de configuration), comme phpMyAdmin. */
+function Shortcuts({ server }: { server: SessionServer }) {
+  const { t } = useTranslation();
+  const prefs = usePrefs();
+  const [open, setOpen] = useState<'' | 'fav' | 'recent'>('');
+  const q = useQuery({
+    queryKey: ['l5', server.id, 'favorites'],
+    queryFn: () => lot5.favorites(server.id),
+    retry: false,
+    staleTime: 30_000,
+  });
+  const show = { fav: prefs.NavShowFavorites, recent: prefs.NavShowRecent };
+  if (!show.fav && !show.recent) return null;
+  const list = open === 'fav' ? (q.data?.favorites ?? []) : open === 'recent' ? (q.data?.recent ?? []) : [];
+  return (
+    <div className="nav-shortcuts">
+      <div className="nav-shortcut-buttons">
+        {show.recent ? (
+          <button
+            type="button"
+            className={open === 'recent' ? 'active' : undefined}
+            aria-expanded={open === 'recent'}
+            onClick={() => setOpen(open === 'recent' ? '' : 'recent')}
+          >
+            <Icon name="clock" /> {t('l5.nav.recent')}
+          </button>
+        ) : null}
+        {show.fav ? (
+          <button
+            type="button"
+            className={open === 'fav' ? 'active' : undefined}
+            aria-expanded={open === 'fav'}
+            onClick={() => setOpen(open === 'fav' ? '' : 'fav')}
+          >
+            <Icon name="star" /> {t('l5.nav.favorites')}
+          </button>
+        ) : null}
+      </div>
+      {open ? (
+        <ul className="nav-shortcut-list">
+          {list.map((r) => (
+            <li key={`${r.db}.${r.schema ?? ''}.${r.table}`}>
+              <Link to={paths.table(server.id, r.db, r.table, 'browse', r.schema)}>
+                `{r.db}`.{r.schema ? `\`${r.schema}\`.` : ''}`{r.table}`
+              </Link>
+            </li>
+          ))}
+          {!list.length ? (
+            <li className="muted">{open === 'fav' ? t('l5.nav.noFavorites') : t('l5.nav.noRecent')}</li>
+          ) : null}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 
@@ -241,7 +301,22 @@ function TableGroup(props: {
 function TableNode(props: { table: TableInfo; server: SessionServer; db: string; schema?: string }) {
   const { t } = useTranslation();
   const params = useParams();
+  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const favs = useQuery({
+    queryKey: ['l5', props.server.id, 'favorites'],
+    queryFn: () => lot5.favorites(props.server.id),
+    retry: false,
+    staleTime: 30_000,
+  });
+  const ref = { db: props.db, schema: props.schema, table: props.table.name };
+  const isFav = (favs.data?.favorites ?? []).some(
+    (f) => f.db === ref.db && (f.schema ?? '') === (ref.schema ?? '') && f.table === ref.table,
+  );
+  const toggleFav = async () => {
+    await lot5.toggleFavorite(props.server.id, ref, !isFav).catch(() => undefined);
+    await qc.invalidateQueries({ queryKey: ['l5', props.server.id, 'favorites'] });
+  };
   const active = params.db === props.db && params.table === props.table.name;
   const columns = useQuery({
     queryKey: ['nav', props.server.id, 'columns', props.db, props.schema ?? '', props.table.name],
@@ -258,6 +333,18 @@ function TableNode(props: { table: TableInfo; server: SessionServer; db: string;
       >
         <Icon name={props.table.kind === 'table' ? 'table' : 'view'} /> {props.table.name}
       </Link>
+      {favs.isSuccess ? (
+        <button
+          type="button"
+          className={isFav ? 'fav-toggle is-fav' : 'fav-toggle'}
+          title={isFav ? t('l5.nav.unfavorite') : t('l5.nav.favorite')}
+          aria-label={`${isFav ? t('l5.nav.unfavorite') : t('l5.nav.favorite')} ${props.table.name}`}
+          aria-pressed={isFav}
+          onClick={() => void toggleFav()}
+        >
+          <Icon name={isFav ? 'star' : 'starOutline'} size={12} />
+        </button>
+      ) : null}
       {open ? (
         <ul role="group" className="tree-columns">
           {(columns.data ?? []).map((c) => (

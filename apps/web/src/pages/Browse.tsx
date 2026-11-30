@@ -1,12 +1,14 @@
 import type { SortSpec } from '@jsmydata/shared';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { MutationResponse } from '@jsmydata/shared';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useParams, useSearchParams } from 'react-router';
 import { api } from '../api';
 import { ErrorMessage, Loading, Message } from '../components/Message';
 import { Pager, ResultBanner, ResultGrid } from '../components/ResultGrid';
+import { lot5 } from '../api5';
+import { usePrefs } from '../prefs';
 import { useCurrentServer, useServers } from '../session';
 
 /** Onglet « Parcourir » : lignes paginées, tri, édition en ligne. */
@@ -25,7 +27,19 @@ function BrowseTable({ db, table, schema }: { db: string; table: string; schema?
   const server = useCurrentServer()!;
   const servers = useServers();
   const qc = useQueryClient();
-  const [page, setPage] = useState({ offset: 0, count: servers.data?.maxRows ?? 25, showAll: false });
+  const prefs = usePrefs();
+  const [page, setPage] = useState({
+    offset: 0,
+    count: prefs.MaxRows || servers.data?.maxRows || 25,
+    showAll: false,
+  });
+  // Tables récentes (panneau de navigation).
+  useEffect(() => {
+    void lot5
+      .addRecent(server.id, { db, schema, table })
+      .then(() => qc.invalidateQueries({ queryKey: ['l5', server.id, 'favorites'] }))
+      .catch(() => undefined);
+  }, [server.id, db, schema, table, qc]);
   const [sort, setSort] = useState<SortSpec[]>([]);
   const key = ['rows', server.id, db, schema ?? '', table, page, sort] as const;
   const rows = useQuery({

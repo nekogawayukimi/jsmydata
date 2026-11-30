@@ -10,7 +10,10 @@ import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { api } from '../api';
+import { lot5 } from '../api5';
 import { cellInputValue, cellText, encodeLocator, locatorFor } from '../cells';
+import { usePrefs } from '../prefs';
+import { applyTransform } from '../transformations';
 import { paths } from '../routes';
 import { ErrorMessage, Message } from './Message';
 
@@ -54,6 +57,15 @@ export function ResultGrid({ result, srv, sort = [], onSort, onChanged }: Props)
     () => new Map<string, ColumnInfo>((meta.data?.columns ?? []).map((c) => [c.name, c])),
     [meta.data],
   );
+  const prefs = usePrefs();
+  // Transformations d'affichage définies pour la table (lot 5).
+  const transforms = useQuery({
+    queryKey: ['l5', srv, 'transformations', edit?.db, edit?.schema ?? '', edit?.table],
+    queryFn: () => lot5.transformations(srv, edit!.db, edit!.table, edit!.schema),
+    enabled: Boolean(edit) && prefs.BrowseTransformations,
+    staleTime: 60_000,
+    retry: false,
+  });
 
   const blob = (size: string) => t('grid.blob', { size });
   const f = filter.trim().toLowerCase();
@@ -249,6 +261,10 @@ export function ResultGrid({ result, srv, sort = [], onSort, onChanged }: Props)
                       key={ci}
                       value={v}
                       full={full}
+                      limit={prefs.LimitChars}
+                      transform={
+                        prefs.BrowseTransformations ? transforms.data?.[fields[ci]?.name ?? ''] : undefined
+                      }
                       editable={Boolean(edit?.columns[ci]) && !isBinary(v) && !busy}
                       onEdit={() => setEditing({ row: index, col: ci, value: cellInputValue(v) })}
                     />
@@ -279,16 +295,32 @@ export function ResultGrid({ result, srv, sort = [], onSort, onChanged }: Props)
 function Cell({
   value,
   full,
+  limit,
+  transform,
   editable,
   onEdit,
 }: {
   value: CellValue;
   full: boolean;
+  limit: number;
+  transform?: { transformation: string; options: string };
   editable: boolean;
   onEdit: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const text = cellText(value, i18n.language, full, (size) => t('grid.blob', { size }));
+  const raw = cellText(value, i18n.language, true, (size) => t('grid.blob', { size }));
+  const text =
+    !full && limit > 0 && raw.length > limit && typeof value === 'string' ? raw.slice(0, limit) + '…' : raw;
+  if (transform?.transformation && value !== null && !isBinary(value)) {
+    return (
+      <td
+        className={editable ? 'editable transformed' : 'transformed'}
+        onDoubleClick={editable ? onEdit : undefined}
+      >
+        {applyTransform(transform.transformation, transform.options, String(value))}
+      </td>
+    );
+  }
   const numeric = typeof value === 'number';
   return (
     <td

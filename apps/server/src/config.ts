@@ -88,6 +88,15 @@ export const configSchema = z.object({
   UploadMaxSizeMb: z.coerce.number().positive().default(2048),
   /** Dossier temporaire des fichiers téléversés (défaut : dossier temporaire du système). */
   TempDir: z.string().optional(),
+  /**
+   * Stockage de configuration (signets, favoris, préférences, concepteur, suivi…) :
+   * chemin du fichier JSON (défaut ~/.jsmydata/storage.json) ou false pour le désactiver.
+   */
+  ConfigStorage: z.union([z.string().min(1), z.literal(false)]).optional(),
+  /** Assistant de configuration (/setup) : toujours actif en configuration par défaut (accès local). */
+  SetupEnabled: z.boolean().default(false),
+  /** Les utilisateurs peuvent activer la double authentification (application TOTP). */
+  TwoFactorAllowed: z.boolean().default(true),
 });
 
 export type ServerConfig = z.infer<typeof serverSchema>;
@@ -197,6 +206,10 @@ export function loadConfig(opts: LoadOptions = {}): LoadedConfig {
     SaveDir: parsed.data.SaveDir ? resolve(cwd, parsed.data.SaveDir) : undefined,
     UploadDir: parsed.data.UploadDir ? resolve(cwd, parsed.data.UploadDir) : undefined,
     TempDir: parsed.data.TempDir ? resolve(cwd, parsed.data.TempDir) : undefined,
+    ConfigStorage:
+      typeof parsed.data.ConfigStorage === 'string'
+        ? resolve(cwd, parsed.data.ConfigStorage)
+        : parsed.data.ConfigStorage,
   };
   // Identifiants stables : utilisés dans les URL du client.
   const used = new Set<string>();

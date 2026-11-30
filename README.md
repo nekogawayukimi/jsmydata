@@ -2,9 +2,39 @@
 
 Administration web de bases **MySQL / MariaDB**, **PostgreSQL** et **SQLite**, avec l'expérience utilisateur de phpMyAdmin, sur une pile 100 % JavaScript : **React** côté client, **Express** (Node.js) côté serveur. Aucun PHP requis.
 
-> État : **lots 0 à 4**. Connexion (cookie, config, http, signon, serveur libre), navigation, Parcourir avec édition en ligne, Insérer / Modifier / Copier / Supprimer, Rechercher (table et base), éditeur SQL multi-instructions et console ; création et modification de bases, schémas, tables, colonnes, index, clés étrangères et vues, onglets Opérations (renommer, copier, déplacer, maintenance, vider, supprimer), avec aperçu du SQL avant exécution ; import et export dans tous les formats de phpMyAdmin ; administration du serveur (état, surveillance, conseiller, processus, variables, comptes et privilèges, rôles et RLS PostgreSQL, réplication, moteurs, extensions, journaux binaires, PRAGMA SQLite), pour les trois moteurs. Les autres onglets sont présents (parité d'interface) et signalent le lot qui les livrera.
+> État : **lots 0 à 5**. Connexion (cookie, config, http, signon, serveur libre), navigation, Parcourir avec édition en ligne, Insérer / Modifier / Copier / Supprimer, Rechercher (table et base), éditeur SQL multi-instructions et console ; création et modification de bases, schémas, tables, colonnes, index, clés étrangères et vues, onglets Opérations (renommer, copier, déplacer, maintenance, vider, supprimer), avec aperçu du SQL avant exécution ; import et export dans tous les formats de phpMyAdmin ; administration du serveur (état, surveillance, conseiller, processus, variables, comptes et privilèges, rôles et RLS PostgreSQL, réplication, moteurs, extensions, journaux binaires, PRAGMA SQLite), pour les trois moteurs ; fonctions avancées : routines, événements, déclencheurs, partitions, concepteur, requête par l'exemple, suivi, colonnes centrales, signets, favoris, graphiques, transformations, normalisation, double authentification, paramètres utilisateur, thèmes et assistant de configuration.
 
 Sous SQLite, les modifications que `ALTER TABLE` ne permet pas (type, contrainte, clé étrangère) passent par une reconstruction de la table dans une transaction, clés étrangères vérifiées avant validation.
+
+## Installation sur un serveur (une commande)
+
+Sur un serveur Linux (Debian, Ubuntu, RHEL, Rocky, Alma, Fedora, openSUSE, Alpine) :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nekogawayukimi/jsmydata/main/scripts/install.sh | sudo bash
+```
+
+Avec un nom de domaine, nginx et un certificat HTTPS Let's Encrypt (l'adresse e-mail vaut acceptation des conditions de Let's Encrypt) :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nekogawayukimi/jsmydata/main/scripts/install.sh \
+  | sudo bash -s -- --domain db.exemple.fr --email admin@exemple.fr
+```
+
+Le script installe Node.js 22 (binaire officiel vérifié par SHA-256, dans `/opt/jsmydata/node`, sans toucher au Node.js du système), compile JsMyData dans `/opt/jsmydata/app`, crée l'utilisateur système `jsmydata`, la configuration `/etc/jsmydata/jsmydata.config.json` (clé de chiffrement aléatoire, serveurs locaux détectés au démarrage), les données `/var/lib/jsmydata` et le service systemd `jsmydata`, puis affiche l'adresse d'accès.
+
+| Option                  | Effet                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `--domain <nom>`        | nginx en proxy inverse (+ HTTPS avec `--email <adresse>`)                     |
+| `--port <n>`            | port de JsMyData (8080)                                                       |
+| `--local`               | écoute sur 127.0.0.1 uniquement (accès par tunnel SSH)                        |
+| `--create-admin`        | crée le compte MySQL/MariaDB `jsmydata_admin` (mot de passe affiché une fois) |
+| `--branch <nom>`        | branche ou tag à installer                                                    |
+| `--no-firewall`         | ne modifie pas ufw / firewalld                                                |
+| `--update`              | met à jour l'application ; configuration et données conservées                |
+| `--uninstall [--purge]` | désinstalle (`--purge` : supprime aussi la configuration et les données)      |
+
+Sous Debian et Ubuntu, `root` MySQL s'authentifie souvent par socket, sans mot de passe : utilisez `--create-admin` pour disposer d'un compte d'administration utilisable dans JsMyData.
 
 ## Démarrage rapide (sans configuration)
 
@@ -111,11 +141,31 @@ Chaque moteur implémente l'interface `Dialect` de `packages/sql` (connexion, in
 | 2. Structure          | Création / modification de bases, tables, colonnes, index, clés, vues                                                    | **fait** (1) |
 | 3. Import / export    | Tous les formats, dumps natifs, export Tableau PHP et Tableau JS                                                         | **fait** (2) |
 | 4. Administration     | Comptes, privilèges, état, variables, réplication, processus                                                             | **fait** (3) |
-| 5. Fonctions avancées | Stockage de configuration, concepteur, suivi, colonnes centrales, 2FA…                                                   | à venir      |
+| 5. Fonctions avancées | Stockage de configuration, concepteur, suivi, colonnes centrales, 2FA…                                                   | **fait** (4) |
 
 (1) Restent du périmètre phpMyAdmin pour la structure : partitions, statistiques de base, séquences PostgreSQL, normalisation, « Proposer une structure », vérification de l'intégrité référentielle, colonnes centrales (lot 5).
 (2) Restent : modèles d'export (stockage de configuration, lot 5), import ESRI Shapefile et CSV par LOAD DATA, export PDF limité aux caractères latins.
-(3) Restent : groupes d'utilisateurs (stockage de configuration, lot 5), analyse des journaux lent et général dans la surveillance, import / export de la disposition des graphiques.
+(3) Restent : groupes d'utilisateurs, analyse des journaux lent et général dans la surveillance, import / export de la disposition des graphiques.
+(4) Le stockage de configuration est un fichier JSON local (`ConfigStorage`, défaut `~/.jsmydata/storage.json`) plutôt que des tables `pma__*` : il sert aux trois moteurs sans utilisateur de contrôle. Le suivi enregistre les modifications faites depuis JsMyData. Restent : pages PDF du concepteur, transformations de saisie et externes, double authentification par clé matérielle (FIDO).
+
+## Fonctions avancées
+
+| Fonction                   | Où                                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Routines, événements       | onglets de la base : création, modification, exécution (paramètres OUT), export ; planificateur MySQL            |
+| Déclencheurs               | onglets base et table ; PostgreSQL : fonction de déclencheur, UPDATE OF, WHEN, activation                        |
+| Partitions                 | Structure de la table : RANGE / LIST / HASH / KEY (MySQL), partitions déclaratives (PostgreSQL), actions         |
+| Concepteur                 | schéma déplaçable, relations, création / suppression de clés étrangères, disposition enregistrée, export SVG     |
+| Requête                    | requête par l'exemple : critères ET / OU, fonctions, tri, jointures déduites des clés, recherches enregistrées   |
+| Suivi                      | versions par table, journal DDL / DML, rapport filtrable, export SQL                                             |
+| Colonnes centrales         | colonnes de référence par base, ajout depuis une table                                                           |
+| Signets, favoris, récentes | onglet SQL (signets privés ou partagés) ; panneau de navigation                                                  |
+| Graphiques                 | résultats SQL : colonnes, barres, courbes, aires, secteurs, nuage de points ; export SVG                         |
+| Transformations            | Structure → Transformations d'affichage : lien, image, date, sous-chaîne, JSON, IPv4…                            |
+| Normalisation              | Structure → Normaliser : clé primaire, vérification d'une dépendance, décomposition                              |
+| Paramètres                 | onglet du serveur : thème, langue, mode de couleur, préférences, import / export, double authentification (TOTP) |
+| Thèmes                     | jmd-default, jmd-original, jmd-metro, jmd-bootstrap, chacun en clair et en sombre                                |
+| Assistant de configuration | `/setup` : configuration par défaut, ou `SetupEnabled: true` depuis le serveur lui-même                          |
 
 ## Administration
 

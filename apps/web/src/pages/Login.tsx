@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { API_PREFIX, ARBITRARY_SERVER, type Engine } from '@jsmydata/shared';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 import { ErrorMessage, Loading, Message } from '../components/Message';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { changeLanguage, LANGUAGES } from '../i18n';
@@ -26,6 +26,9 @@ export function Login() {
   const [host, setHost] = useState('127.0.0.1');
   const [port, setPort] = useState('');
   const [engine, setEngine] = useState<Engine>('mysql');
+  // Double authentification : champ affiché quand le serveur la demande.
+  const [otp, setOtp] = useState('');
+  const [needOtp, setNeedOtp] = useState(false);
 
   const list = useMemo(() => servers.data?.servers ?? [], [servers.data]);
   // Serveur proposé : celui demandé dans l'URL, sinon le premier détecté, sinon le premier de la liste.
@@ -41,9 +44,32 @@ export function Login() {
       await qc.fetchQuery({ queryKey: meKey, queryFn: api.me, staleTime: 0 });
       return api.login(
         arbitrary
-          ? { server: serverId, user, password, host, port: port ? Number(port) : undefined, engine }
-          : { server: serverId, user, password, file: selected?.needsFile ? file : undefined },
+          ? {
+              server: serverId,
+              user,
+              password,
+              host,
+              port: port ? Number(port) : undefined,
+              engine,
+              otp: otp || undefined,
+            }
+          : {
+              server: serverId,
+              user,
+              password,
+              file: selected?.needsFile ? file : undefined,
+              otp: otp || undefined,
+            },
       );
+    },
+    onError: (err) => {
+      if (
+        err instanceof ApiError &&
+        (err.body.code === 'TWOFACTOR_REQUIRED' || err.body.code === 'TWOFACTOR_INVALID')
+      ) {
+        setNeedOtp(true);
+        setOtp('');
+      }
     },
     onSuccess: (data) => {
       qc.setQueryData(meKey, data);
@@ -75,6 +101,11 @@ export function Login() {
 
         {search.get('expired') ? <Message kind="notice">{t('login.expired')}</Message> : null}
         {servers.data?.defaultConfig ? <Message kind="notice">{t('login.defaultConfig')}</Message> : null}
+        {servers.data?.setup ? (
+          <p className="link-bar">
+            <Link to="/setup">{t('l5.setup.link')}</Link>
+          </p>
+        ) : null}
         {servers.error ? <ErrorMessage error={servers.error} /> : null}
 
         <fieldset className="panel">
@@ -95,7 +126,10 @@ export function Login() {
         <form onSubmit={submit} className="panel">
           <fieldset>
             <legend>{t('login.title')}</legend>
-            {login.error ? <ErrorMessage error={login.error} /> : null}
+            {login.error &&
+            !(login.error instanceof ApiError && login.error.body.code === 'TWOFACTOR_REQUIRED') ? (
+              <ErrorMessage error={login.error} />
+            ) : null}
 
             <div className="form-row">
               <label htmlFor="login-server">{t('login.server')} :</label>
@@ -195,6 +229,21 @@ export function Login() {
                 </div>
               </>
             )}
+            {needOtp ? (
+              <div className="form-row otp-row">
+                <label htmlFor="login-otp">{t('l5.twofactor.code')}</label>
+                <input
+                  id="login-otp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  maxLength={8}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                />
+                <span className="help">{t('l5.twofactor.loginHelp')}</span>
+              </div>
+            ) : null}
           </fieldset>
           <div className="form-actions">
             {selected?.authType === 'http' ? (

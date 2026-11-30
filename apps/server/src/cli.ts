@@ -8,6 +8,7 @@ import { assertSafeListen, loadConfig } from './config.js';
 import { detectLocalServers } from './detect.js';
 import { resolveSecret } from './secret.js';
 import { createSessionStore } from './session-store.js';
+import { ConfigStorage, defaultStorageFile } from './storage.js';
 import { APP_VERSION } from './version.js';
 
 const HELP = `JsMyData ${APP_VERSION} — administration web MySQL/MariaDB, PostgreSQL et SQLite
@@ -63,6 +64,8 @@ async function main() {
   ].find((d): d is string => Boolean(d && existsSync(resolve(d, 'index.html'))));
 
   const sessionStore = await createSessionStore(config, logger);
+  const storage =
+    config.ConfigStorage === false ? null : new ConfigStorage(config.ConfigStorage ?? defaultStorageFile());
   const { app, manager } = createApp({
     config,
     servers,
@@ -71,6 +74,8 @@ async function main() {
     webDir,
     defaultConfig: loaded.source === 'default',
     sessionStore,
+    storage,
+    configFile: loaded.file,
   });
 
   const httpServer = app.listen(config.listen.port, config.listen.host, () => {
@@ -92,6 +97,7 @@ async function main() {
 
   const shutdown = async () => {
     httpServer.close();
+    storage?.flush();
     await manager.closeAll();
     process.exit(0);
   };

@@ -6,6 +6,8 @@ import { App } from './App';
 import { applyServerLanguage } from './i18n';
 import { meKey } from './session';
 import './styles/theme.css';
+import './styles/skins.css';
+import './styles/lot5.css';
 import { bindThemeToDocument, useTheme } from './theme';
 
 bindThemeToDocument();
@@ -32,7 +34,7 @@ void api
   .then((s) => {
     queryClient.setQueryData(['servers'], s);
     applyServerLanguage(s.defaultLang);
-    useTheme.getState().applyServerDefaults(s.defaultColorMode, s.allowColorModeChange);
+    useTheme.getState().applyServerDefaults(s.defaultColorMode, s.allowColorModeChange, s.defaultTheme);
   })
   .catch(() => undefined);
 
