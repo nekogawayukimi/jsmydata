@@ -1,4 +1,5 @@
 import { sessionCookieName } from './cookie.js';
+import type { ConfigStorage } from './storage.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_PREFIX, CSRF_HEADER } from '@jsmydata/shared';
@@ -17,6 +18,9 @@ import { navigationRoutes } from './routes/navigation.js';
 import { structureRoutes } from './routes/structure.js';
 import { transferRoutes } from './routes/transfer.js';
 import { adminRoutes } from './routes/admin.js';
+import { featureRoutes } from './routes/features.js';
+import { programRoutes } from './routes/programs.js';
+import { setupRoutes } from './routes/setup.js';
 import type { Secret } from './secret.js';
 import { APP_VERSION } from './version.js';
 
@@ -30,6 +34,10 @@ export interface AppOptions {
   defaultConfig: boolean;
   /** Stockage des sessions (mémoire par défaut ; Redis via createSessionStore). */
   sessionStore?: session.Store;
+  /** Stockage de configuration (null : désactivé ; absent : en mémoire). */
+  storage?: ConfigStorage | null;
+  /** Fichier de configuration chargé. */
+  configFile?: string;
 }
 
 export function createApp(opts: AppOptions) {
@@ -121,6 +129,9 @@ export function createApp(opts: AppOptions) {
   api.use(structureRoutes(ctx));
   api.use(transferRoutes(ctx));
   api.use(adminRoutes(ctx));
+  api.use(programRoutes(ctx));
+  api.use(featureRoutes(ctx));
+  api.use(setupRoutes(ctx));
   api.use(dataRoutes(ctx));
 
   api.use((_req, _res, next) => next(new HttpError(404, 'NOT_FOUND', 'Point d’accès API inconnu')));

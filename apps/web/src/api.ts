@@ -51,7 +51,7 @@ export function setCsrfToken(token: string) {
   csrfToken = token;
 }
 
-async function call<T>(
+export async function call<T>(
   path: string,
   init: { method?: string; body?: unknown } = {},
   retried = false,

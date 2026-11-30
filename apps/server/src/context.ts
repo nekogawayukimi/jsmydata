@@ -8,7 +8,9 @@ import type { AppConfig, ServerConfig } from './config.js';
 import { ConnectionManager } from './connections.js';
 import { SQLITE_EXTENSIONS } from './detect.js';
 import { HttpError } from './errors.js';
+import { inlineParams, statementTarget } from './features.js';
 import { decrypt, encrypt, type Secret } from './secret.js';
+import { ConfigStorage } from './storage.js';
 
 export interface StoredLogin {
   user: string;
@@ -37,6 +39,10 @@ export interface ContextOptions {
   secret: Secret;
   logger: Logger;
   defaultConfig: boolean;
+  /** Stockage de configuration (null : désactivé). */
+  storage?: ConfigStorage | null;
+  /** Fichier de configuration chargé (assistant de configuration). */
+  configFile?: string;
 }
 
 /** Requête en cours par session et serveur, pour « Arrêter ». */
@@ -55,6 +61,8 @@ export class Context {
   readonly manager: ConnectionManager;
   readonly sqliteDir: string;
   readonly allowArbitrary: boolean;
+  readonly storage: ConfigStorage | null;
+  readonly configFile?: string;
   private readonly byId: Map<string, ServerConfig>;
   private readonly running = new Map<string, Running>();
 
@@ -69,6 +77,61 @@ export class Context {
     // En configuration par défaut (écoute locale imposée), la saisie libre d'un serveur est permise.
     this.allowArbitrary = opts.config.AllowArbitraryServer || opts.defaultConfig;
     this.byId = new Map(opts.servers.map((s) => [s.id!, s]));
+    this.storage = opts.storage === undefined ? new ConfigStorage(null) : opts.storage;
+    this.configFile = opts.configFile;
+  }
+
+  /** Propriétaire des données du stockage : serveur et utilisateur du SGBD. */
+  ownerKey(server: ServerConfig, user: string): string {
+    return `${server.id}\u0000${user}`;
+  }
+
+  owner(req: Request, server: ServerConfig): string {
+    const user =
+      server.auth_type === 'config' ? (server.user ?? '') : (req.session.logins?.[server.id!]?.user ?? '');
+    return this.ownerKey(server, user);
+  }
+
+  requireStorage(): ConfigStorage {
+    if (!this.storage)
+      throw new HttpError(404, 'STORAGE_DISABLED', 'Le stockage de configuration est désactivé (ConfigStorage: false).');
+    return this.storage;
+  }
+
+  /**
+   * Suivi (tracking) : la connexion renvoyée journalise les instructions modifiantes
+   * exécutées sur une table dont une version de suivi est active.
+   */
+  private tracked(req: Request, server: ServerConfig, conn: Connection): Connection {
+    const storage = this.storage;
+    if (!storage?.hasTracking(server.id!)) return conn;
+    const user = this.owner(req, server).split('\u0000')[1] ?? '';
+    const execute: Connection['execute'] = async (sql, opts) => {
+      const res = await conn.execute(sql, opts);
+      try {
+        const target = statementTarget(sql);
+        const db = target?.db && server.engine === 'mysql' ? target.db : opts?.database;
+        if (target && db) {
+          const schema = server.engine === 'postgres' ? (target.db ?? opts?.schema ?? 'public') : undefined;
+          storage.logTracking(ConfigStorage.dbKey(server.id!, db, schema), target.table, {
+            at: new Date().toISOString(),
+            user,
+            kind: target.kind,
+            sql: inlineParams(server.engine, sql, opts?.params),
+          });
+        }
+      } catch {
+        /* le suivi ne doit jamais faire échouer une requête */
+      }
+      return res;
+    };
+    return new Proxy(conn, {
+      get(target, prop, receiver) {
+        if (prop === 'execute') return execute;
+        const v = Reflect.get(target, prop, receiver) as unknown;
+        return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+      },
+    });
   }
 
   ensureCsrf(req: Request): string {
@@ -185,7 +248,8 @@ export class Context {
     this.ensureCsrf(req);
     const dialect = getDialect(server.engine);
     const params = this.connectionParams(server, creds);
-    const conn = await this.manager.get(req.sessionID, server.id!, () => dialect.connect(params));
+    const raw = await this.manager.get(req.sessionID, server.id!, () => dialect.connect(params));
+    const conn = this.tracked(req, server, raw);
     return { conn, server, dialect, params };
   }
 

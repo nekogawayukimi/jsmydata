@@ -14,6 +14,7 @@ import { sessionCookieName } from '../cookie.js';
 import { listSqliteFiles } from '../detect.js';
 import { HttpError } from '../errors.js';
 import { verifySignonToken } from '../signon.js';
+import { verifyTotp } from '../twofactor.js';
 
 const loginSchema = z.object({
   server: z.string().min(1),
@@ -23,6 +24,7 @@ const loginSchema = z.object({
   host: z.string().max(255).optional(),
   port: z.coerce.number().int().min(1).max(65535).optional(),
   engine: z.enum(['mysql', 'postgres']).optional(),
+  otp: z.string().max(16).optional(),
 });
 
 /** Connexion, déconnexion et modes d'authentification (cookie, config, http, signon). */
@@ -49,6 +51,7 @@ export function authRoutes(ctx: Context): Router {
     server: ServerConfig,
     creds: Credentials,
     displayUser: string,
+    otp?: string,
   ) => {
     const ip = req.ip ?? 'unknown';
     if (tooManyFailures(ip)) {
@@ -66,6 +69,20 @@ export function authRoutes(ctx: Context): Router {
       if (!(err instanceof HttpError)) recordFailure(ip);
       logger.warn({ ip, server: server.id, user: creds.user }, 'échec de connexion');
       throw err;
+    }
+    // Double authentification : demandée après la vérification du mot de passe (comme phpMyAdmin).
+    const tf = server.engine !== 'sqlite' ? ctx.storage?.getTwoFactor(ctx.ownerKey(server, displayUser)) : undefined;
+    if (tf?.enabled) {
+      if (!otp) {
+        await conn.close().catch(() => undefined);
+        throw new HttpError(401, 'TWOFACTOR_REQUIRED', 'Saisissez le code de votre application d’authentification.');
+      }
+      if (!verifyTotp(tf.secret, otp)) {
+        await conn.close().catch(() => undefined);
+        recordFailure(ip);
+        logger.warn({ ip, server: server.id, user: creds.user }, 'code de double authentification invalide');
+        throw new HttpError(401, 'TWOFACTOR_INVALID', 'Code de double authentification invalide.');
+      }
     }
     const previous = { logins: req.session.logins ?? {}, arbitrary: req.session.arbitrary };
     const oldId = req.sessionID;
@@ -126,7 +143,7 @@ export function authRoutes(ctx: Context): Router {
     const password = body.password ?? '';
     ctx.checkLoginRules(server, user, password);
     const display = server.engine === 'sqlite' ? (body.file ?? server.file ?? '') : user;
-    await completeLogin(req, server, { user, password, file: body.file }, display);
+    await completeLogin(req, server, { user, password, file: body.file }, display, body.otp);
     res.json(ctx.me(req));
   });
 

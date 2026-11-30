@@ -75,6 +75,8 @@ export interface LoginRequest {
   host?: string;
   port?: number;
   engine?: Engine;
+  /** Code de double authentification (application TOTP), si activée pour ce compte. */
+  otp?: string;
 }
 
 export const ARBITRARY_SERVER = '__arbitrary__';
