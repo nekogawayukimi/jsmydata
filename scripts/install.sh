@@ -148,6 +148,7 @@ if [ "$ACTION" = uninstall ]; then
     rm -f /etc/systemd/system/jsmydata.service
     systemctl daemon-reload
   fi
+  pkill -f "cli.js --config $CONF_FILE" 2>/dev/null || true
   for f in /etc/nginx/sites-enabled/jsmydata.conf /etc/nginx/sites-available/jsmydata.conf /etc/nginx/conf.d/jsmydata.conf; do
     [ -e "$f" ] && rm -f "$f" && info "supprimé : $f"
   done
@@ -288,6 +289,14 @@ TRUST_PROXY=false
 [ -n "$DOMAIN" ] && TRUST_PROXY=true
 if [ -f "$CONF_FILE" ]; then
   ok "configuration existante conservée : $CONF_FILE"
+  if [ -n "$DOMAIN" ]; then
+    # Passage derrière nginx : écoute locale et en-têtes X-Forwarded-* pris en compte.
+    "$NODE_BIN" -e '
+      const fs = require("fs"); const f = process.argv[1]; const c = JSON.parse(fs.readFileSync(f, "utf8"));
+      c.listen = { ...(c.listen || {}), host: "127.0.0.1" }; c.TrustProxy = true;
+      fs.writeFileSync(f, JSON.stringify(c, null, 2) + "\n");' "$CONF_FILE"
+    info "écoute locale (127.0.0.1) et TrustProxy activés pour nginx"
+  fi
 else
   SECRET="$(openssl rand -hex 32)"
   cat >"$CONF_FILE" <<EOF
@@ -377,6 +386,7 @@ else
   warn "systemd absent : démarrez JsMyData vous-même, par exemple :"
   info "  su -s /bin/sh $SVC_USER -c 'HOME=$DATA_DIR NODE_ENV=production $EXEC'"
   if [ "${JSMYDATA_START_NOSYSTEMD:-1}" = 1 ]; then
+    pkill -f "cli.js --config $CONF_FILE" 2>/dev/null && sleep 1 || true
     su -s /bin/sh "$SVC_USER" -c "cd $DATA_DIR && HOME=$DATA_DIR NODE_ENV=production nohup $EXEC >$DATA_DIR/jsmydata.log 2>&1 &" || true
     info "lancé en arrière-plan (journal : $DATA_DIR/jsmydata.log)"
   fi
@@ -495,7 +505,12 @@ printf '  Données        : %s\n' "$DATA_DIR"
 if [ "$HAS_SYSTEMD" -eq 1 ]; then
   printf '  Service        : systemctl status jsmydata · journalctl -u jsmydata -f\n'
 fi
-printf '  Mise à jour    : curl -fsSL %s/raw/%s/scripts/install.sh | sudo bash -s -- --update\n' "$REPO" "$BRANCH"
+if [[ "$REPO" =~ ^https://github\.com/([^/]+/[^/.]+) ]]; then
+  RAW="https://raw.githubusercontent.com/${BASH_REMATCH[1]}/$BRANCH/scripts/install.sh"
+  printf '  Mise à jour    : curl -fsSL %s | sudo bash -s -- --update\n' "$RAW"
+else
+  printf '  Mise à jour    : %s --update --repo %s --branch %s\n' "$APP_DIR/scripts/install.sh" "$REPO" "$BRANCH"
+fi
 printf '\n  Connectez-vous avec un compte MySQL/MariaDB ou PostgreSQL existant.\n'
 if [ -z "$ADMIN_PASS" ] && { command -v mariadb >/dev/null 2>&1 || command -v mysql >/dev/null 2>&1; }; then
   printf '  Sous Debian/Ubuntu, root MySQL n%sa souvent pas de mot de passe (authentification par socket) :\n' "'"
