@@ -20,7 +20,7 @@
 #    --no-firewall         ne touche pas au pare-feu (ufw / firewalld)
 #    --update              met à jour une installation existante (configuration conservée)
 #    --uninstall [--purge] désinstalle (--purge : supprime aussi configuration et données)
-#    -y, --yes             aucune question (mode non interactif)
+#    -y, --yes             accepté pour compatibilité (le script ne pose aucune question)
 #
 #  Ce que fait le script :
 #    1. installe les outils nécessaires (curl, git, compilateur) et Node.js 22 (binaire officiel
@@ -49,7 +49,6 @@ CREATE_ADMIN=0
 FIREWALL=1
 ACTION="install"
 PURGE=0
-ASSUME_YES=0
 
 C_OK=$'\e[32m'; C_WARN=$'\e[33m'; C_ERR=$'\e[31m'; C_B=$'\e[1m'; C_0=$'\e[0m'
 [ -t 1 ] || { C_OK=''; C_WARN=''; C_ERR=''; C_B=''; C_0=''; }
@@ -95,7 +94,7 @@ while [ $# -gt 0 ]; do
     --update) ACTION="update"; shift ;;
     --uninstall) ACTION="uninstall"; shift ;;
     --purge) PURGE=1; shift ;;
-    -y|--yes) ASSUME_YES=1; shift ;;
+    -y|--yes) shift ;; # le script ne pose aucune question
     -h|--help) usage ;;
     *) die "option inconnue : $1 (voir --help)" ;;
   esac
@@ -321,7 +320,7 @@ chmod 640 "$CONF_FILE"
 
 # Compte d'administration MySQL / MariaDB (optionnel).
 ADMIN_PASS=""
-if [ "$CREATE_ADMIN" -eq 1 ] && [ "$ACTION" = install ]; then
+if [ "$CREATE_ADMIN" -eq 1 ]; then
   MYSQL_CLI="$(command -v mariadb || command -v mysql || true)"
   if [ -n "$MYSQL_CLI" ] && "$MYSQL_CLI" -uroot -e 'SELECT 1' >/dev/null 2>&1; then
     ADMIN_PASS="$(openssl rand -base64 24 | tr -d '/+=' | head -c 24)"
@@ -417,12 +416,14 @@ if [ -n "$DOMAIN" ]; then
     SITE=/etc/nginx/conf.d/jsmydata.conf
     LINK=""
   fi
-  if [ ! -f "$SITE" ] || [ "$ACTION" = install ]; then
+  LISTEN6="    listen [::]:80;"
+  [ -s /proc/net/if_inet6 ] || LISTEN6="    # IPv6 indisponible sur ce serveur"
+  if [ ! -f "$SITE" ] || [ "$ACTION" = install ] || ! grep -q "server_name $DOMAIN;" "$SITE"; then
     cat >"$SITE" <<EOF
 # JsMyData — proxy inverse (généré par scripts/install.sh)
 server {
     listen 80;
-    listen [::]:80;
+$LISTEN6
     server_name $DOMAIN;
 
     # Imports SQL volumineux
